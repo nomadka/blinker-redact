@@ -1,0 +1,34 @@
+version: 1
+name: financial
+extends: base
+description: Statements, invoices, and payment screenshots.
+
+entities:
+  face:
+    enabled: false
+  qr_code:
+    enabled: true
+  email:
+    enabled: true
+  phone:
+    enabled: true
+  credit_card:
+    enabled: true
+  ssn:
+    enabled: true
+  iban:
+    enabled: true
+  bank_account:
+    enabled: true
+  crypto_wallet:
+    enabled: true
+  api_key:
+    enabled: false
+  jwt:
+    enabled: false
+  url_secret:
+    enabled: true
+  person_name:
+    enabled: true
+  address:
+    enabled: true

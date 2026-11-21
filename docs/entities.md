@@ -1,0 +1,355 @@
+# Entities
+
+An **entity** is a category of sensitive content that Blinker can find and
+redact. Each entity declares:
+
+```yaml
+entities:
+  <name>:
+    enabled: true | false
+    detector: face | qr | mrz | ocr_regex | gliner | plate | signature | barcode
+    threshold: 0.0 - 1.0       # only used by threshold-based detectors
+    pattern: name-or-regex     # ocr_regex only
+    patterns: [name-or-regex]  # ocr_regex only
+    labels: [string]           # semantic detectors
+    action: fill | blur | pixelate  # optional per-entity override
+    description: string
+    options: {}                # reserved
+```
+
+The catalog has **27 entities**. Eight are enabled in `base`; profiles enable
+more. `bkr entities` prints the same catalog at runtime.
+
+## Coverage at a glance
+
+| Entity | Category | Detector | Base default | Status |
+|---|---|---|---|---|
+| `face` | Identity | YuNet face | on | implemented |
+| `qr_code` | Machine-readable | OpenCV QR | on | implemented |
+| `barcode` | Machine-readable | 1D decoder | off | **planned** |
+| `email` | Contact | OCR + regex | on | implemented |
+| `phone` | Contact | OCR + regex | on | implemented |
+| `credit_card` | Financial | OCR + regex + Luhn | on | implemented |
+| `ssn` | Government | OCR + regex | off | implemented |
+| `iban` | Financial | OCR + regex + mod 97 | off | implemented |
+| `bank_account` | Financial | OCR + regex | off | implemented, noisy |
+| `ip_address` | Digital footprint | OCR + regex + validator | off | implemented |
+| `mac_address` | Digital footprint | OCR + regex | off | implemented |
+| `jwt` | Digital credentials | OCR + regex | on | implemented |
+| `api_key` | Digital credentials | OCR + regex | on | implemented |
+| `crypto_wallet` | Financial | OCR + regex | off | implemented |
+| `url_secret` | Digital credentials | OCR + regex | on | implemented |
+| `username` | Identity | OCR + regex | off | implemented, opt-in |
+| `person_name` | Identity | GLiNER | off | **planned** |
+| `address` | Contact | GLiNER | off | **planned** |
+| `date_of_birth` | Identity | OCR + regex | off | implemented, broad |
+| `passport` | Government | MRZ (+ legacy regex) | off | implemented |
+| `driver_license` | Government | OCR + regex | off | implemented, noisy |
+| `national_id` | Government | OCR + regex | off | implemented, noisy |
+| `employee_id` | Custom | OCR + regex | off | example, customize |
+| `license_plate` | Vehicle | YOLO ONNX | off | **planned** |
+| `signature` | Identity | Signature model | off | **planned** |
+| `vin` | Vehicle | OCR + regex | off | implemented |
+| `medical_record` | Medical | GLiNER | off | **planned** |
+
+`implemented` means the detector runs today. `planned` means the entity can be
+enabled but the detector is not wired: Blinker emits a warning, skips it, and
+downgrades verification to `partial` so the gap is visible.
+
+## Identity entities
+
+This is the group most people ask about, so the current behavior is stated
+plainly.
+
+### `face` — implemented
+
+Detects human faces with OpenCV YuNet and redacts the rectangular face region.
+Default threshold is `0.70`. YuNet handles front-facing and moderately rotated
+faces well at screenshot resolution; it does not detect the back of a head,
+heavily occluded faces, or faces smaller than a few dozen pixels.
+
+- Model: `face_detection_yunet_2023mar.onnx`, downloaded by
+  `bkr models download`.
+- Fallback: OpenCV Haar cascade if the model is missing, with a warning. Haar is
+  less accurate; do not rely on it for production.
+- Detection confidence is stored in the manifest. Face re-verification uses a
+  threshold of at least `0.75`.
+- It redacts the face box, not hair, ears outside the box, or identifying
+  clothing/tattoos.
+
+### `person_name` — planned
+
+The profile entry exists and uses GLiNER labels (`person name`) with a default
+threshold of `0.50`, but the GLiNER detector is **not implemented in 0.1.0**.
+Enabling it (it is enabled by `documents-strict` and `financial`) produces:
+
+- a task warning: `Detector 'GLiNER semantic' is not implemented yet; related
+  entities were skipped.`
+- verification status `partial` instead of `verified`
+- task status `completed` instead of `verified`
+
+Printed or handwritten names are therefore **not redacted by the current
+release**. Do not rely on those profiles for name redaction. Until the semantic
+detector ships, practical workarounds are:
+
+1. Add a custom `ocr_regex` entity that matches the known names for your task.
+2. Crop or pre-mask the name region outside Blinker before sharing.
+3. Treat the output as incomplete and review it manually.
+
+A planned semantic detector will classify OCR spans, not guess pixel boxes, so
+the existing box-accurate redaction path stays intact.
+
+### `signature` — planned
+
+The profile entry exists with a default threshold of `0.40`, but no signature
+detector is implemented. Handwritten signatures are **not redacted** in 0.1.0.
+Enabling it has the same warning/`partial` effect as `person_name`.
+
+Signatures are visually variable and often overlap printed text, which is why
+this is a dedicated model rather than a regex or generic contour heuristic.
+Until it ships, pre-mask signature areas or review outputs manually.
+
+### `address` — planned
+
+Uses GLiNER labels `[address, location]`, default threshold `0.50`, and is not
+implemented. Postal addresses printed in documents are not detected. The same
+workarounds as names apply. Note that `date_of_birth` and `national_id` regexes
+can catch fragments of an address (postal codes, house numbers) but are not a
+substitute.
+
+### `date_of_birth` — implemented, but broad
+
+Matches common date forms and validates that the date is real and the year is
+between 1900 and the current year:
+
+```text
+YYYY-MM-DD, YYYY/MM/DD, YYYY.MM.DD,
+DD/MM/YYYY, MM/DD/YYYY, DD.MM.YYYY
+```
+
+It does **not** know that a date is a birth date. Any matching date is redacted,
+including invoice dates and expiry dates. It is disabled by default and enabled
+only by `documents-strict`. Use it on documents where dates are sensitive, and
+expect over-redaction.
+
+### `username` — implemented, opt-in
+
+Matches `@handle` style usernames (2–30 characters of letters, digits,
+underscore, or dot). It is disabled by default because `@` is also used in email
+addresses and mentions; email matching already covers the address case. Enable
+it for social-media or forum screenshots.
+
+## Contact entities
+
+### `email`
+
+Regex over OCR text, with guards against adjacent word characters. Catches
+ordinary `local@domain.tld` addresses. Obfuscated forms (`name [at] domain
+[dot] com`), addresses split across OCR spans, and non-ASCII domains are not
+guaranteed. The whole match is filled.
+
+### `phone`
+
+Matches international and local formats with 7–15 digits, optional `+` country
+code, spaces, dots, dashes, and parentheses. It deliberately rejects strings
+that are Luhn-valid 13–19 digit numbers, because those are almost always payment
+cards. Short extensions and phone numbers written as words are not detected.
+
+## Financial entities
+
+### `credit_card`
+
+Matches 13–19 digit sequences with optional spaces or dashes and validates the
+Luhn checksum. Invented test numbers that fail Luhn are not redacted. Both the
+digits and separators are covered by the box.
+
+### `iban`
+
+Matches a two-letter country code, two check digits, and 11–30 alphanumeric
+characters with optional spaces, then validates ISO 13616 mod-97. Invalid IBANs
+are skipped. OCR that drops or inserts a character will fail validation, so a
+low-quality scan may miss an IBAN rather than produce a false positive.
+
+### `bank_account`
+
+Matches 8–17 digit sequences and rejects Luhn-valid card numbers to avoid
+double-reporting. It has **no country-specific validation** and a high
+false-positive rate on invoice numbers, order IDs, and timestamps. Enable it
+only for documents where account numbers are expected.
+
+### `crypto_wallet`
+
+Matches Bitcoin base58 (`1...`, `3...`), Bech32 (`bc1...`), and Ethereum
+(`0x` + 40 hex) addresses. There is no checksum validation, so random strings
+with the right shape can match. Other chains are not covered yet.
+
+### `url_secret`
+
+Matches an `http`/`https` URL whose query string contains a sensitive parameter
+name: `token`, `access_token`, `api_key`, `apikey`, `key`, `secret`,
+`password`, `passwd`, `session`, `sessionid`, `auth`, or `code`. The **entire
+URL** is redacted, which is intentional: the surrounding URL can also identify
+the account or resource.
+
+## Government and document entities
+
+### `passport` — MRZ detector
+
+The `documents-strict` profile switches this entity to `detector: mrz`. The MRZ
+detector looks for consecutive OCR lines that form an ICAO 9303 Machine Readable
+Zone:
+
+| Format | Layout | Used by |
+|---|---|---|
+| TD3 | 2 lines × 44 characters | passports |
+| TD2 | 2 lines × 36 characters | ID cards |
+| TD1 | 3 lines × 30 characters | ID cards |
+
+It validates the ICAO check digits (weights 7, 3, 1 mod 10) for the document
+number, birth date, expiry date, personal number, and composite value. Invalid
+checksums are rejected, which removes most random alphanumeric false positives.
+On success, the **entire MRZ block** is filled. With `--capture-text`, structured
+fields are added to `detection.meta`:
+
+```json
+{
+  "mrz_format": "TD3",
+  "mrz_raw": "...",
+  "mrz_fields": { "surname": "...", "given_names": "...", "...": "..." },
+  "document_number": "...",
+  "birth_date": "69.08.06",
+  "expiry_date": "94.06.23",
+  "nationality": "UTO",
+  "sex": "F"
+}
+```
+
+Without `--capture-text`, MRZ metadata contains only `mrz_format`; the raw MRZ
+and parsed fields are not stored in results or manifests.
+
+MRZ detection needs two or three clean OCR lines. If OCR breaks a line or the
+scan is skewed, detection can fail. The legacy single-line `passport_mrz` regex
+remains available if you set `detector: ocr_regex` with `pattern: passport_mrz`,
+but it is weaker and not used by built-in profiles.
+
+The MRZ fields are sensitive even when `--capture-text` is off: they are
+structured metadata in the manifest. Review manifests before sharing them.
+
+### `driver_license`
+
+Generic pattern `[A-Z]{1,2}\d{5,8}`. It is not country-aware, has no checksum,
+and will match many product codes. Disabled by default; enabled by
+`documents-strict`. Expect false positives. Add a stricter custom regex for your
+jurisdiction.
+
+### `national_id`
+
+Generic 8–12 digit sequence. No country validation and a high false-positive
+rate (dates, order numbers, phone fragments). Disabled by default; enabled by
+`documents-strict`. Replace it with a jurisdiction-specific pattern when
+possible.
+
+### `vin`
+
+Matches 17 characters excluding `I`, `O`, and `Q`, and requires at least one
+letter. It does not validate the ISO 3779 check digit, so some random
+alphanumeric strings can match. Useful on vehicle documents and photos.
+
+### `employee_id`
+
+An example custom entity, not a universal format. The default pattern is
+`EMP[- ]?\d{4,8}`. It is disabled everywhere. Override `pattern` or `patterns`
+in a profile with your organization's format.
+
+## Machine-readable entities
+
+### `qr_code` — implemented
+
+Uses OpenCV's `QRCodeDetectorAruco` when available, with the classic detector as
+a fallback. If a full-frame pass finds nothing on a large image, overlapping
+640×480 tiles are scanned as a last resort. The entire QR region is filled. The
+payload is never decoded or stored.
+
+This is robust for screenshot-sized codes (a 150 px QR in 1080p is covered by
+the regression suite). Very small, blurry, mirrored, or stylized codes can still
+be missed. QR verification re-scans each redacted region and flags a surviving
+code as a leak.
+
+### `barcode` — planned
+
+The entity and profile field exist; the decoder is not implemented. Enabling it
+produces a warning and `partial` verification. The `[barcodes]` extra reserves
+`zxing-cpp` for the future detector. QR codes are covered today; 1D barcodes are
+not.
+
+### `license_plate` — planned
+
+The entity uses a planned YOLOv8 plate ONNX model with default threshold
+`0.45`. It is enabled in `photo-standard` but **not implemented**, so that
+profile reports `partial`/`completed`. No plates are redacted in 0.1.0.
+
+## Planning your entity set
+
+Use the smallest set that covers the task:
+
+| Task | Recommended entities |
+|---|---|
+| General browser screenshot | face, qr_code, email, phone, credit_card, jwt, api_key, url_secret, ip_address, mac_address |
+| Agent screenshot with no checkout data | same, minus credit_card (`browser-agent`) |
+| Passport or ID scan | all `documents-strict` entities; verify manually for names/signature |
+| Statement or invoice | financial set; disable bank_account if noisy |
+| Photo to share | face, qr_code, phone, email |
+| Face-only anonymization | face |
+
+Every additional entity costs detection time and adds false positives. Every
+missing entity is a potential leak. Verification mode matters as much as entity
+choice: region mode checks fills, full mode can also catch some detector misses.
+
+## Custom entities
+
+Any entity with `detector: ocr_regex` can be added or overridden in YAML without
+code:
+
+```yaml
+version: 1
+name: my-org
+extends: documents-strict
+
+entities:
+  employee_id:
+    enabled: true
+    detector: ocr_regex
+    patterns:
+      - "ACME-\\d{6}"
+      - "BADGE/[A-Z]{2}/\\d{4}"
+    description: ACME badge numbers
+```
+
+Rules:
+
+- `pattern` and `patterns` accept a built-in pattern name (`email`,
+  `credit_card`, and so on) or a raw Python regex.
+- Raw regexes compile with `IGNORECASE` and no extra flags.
+- Built-in names bring their validators; raw regexes have no validator.
+- Matches are located inside individual OCR spans. A regex cannot match across
+  two spans, and its box is a proportional slice of the span box.
+- The entity name must be unique and should describe the data, not the person.
+- Test against synthetic samples before using it on real data.
+
+## What Blinker cannot detect
+
+Text detection depends on OCR. Current limitations include:
+
+- Very small text (below roughly 10–12 px), low contrast, heavy compression, or
+  motion blur.
+- Rotated, curved, or perspective-distorted text outside what the OCR detector
+  normalizes.
+- Handwriting, including signatures and handwritten names.
+- Languages/scripts outside the installed OCR model's training; regexes are
+  ASCII-oriented.
+- Text baked into images as graphics that OCR cannot segment.
+- Names, addresses, medical record numbers, plates, signatures, and 1D barcodes
+  until their planned detectors ship.
+
+Use the [security model](security.md) and verification status when deciding
+whether an output is safe to share.

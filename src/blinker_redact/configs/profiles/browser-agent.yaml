@@ -1,0 +1,27 @@
+version: 1
+name: browser-agent
+extends: screenshot-default
+description: Screenshot profile tuned for browser agents; ready for DOM-assisted text.
+
+entities:
+  face:
+    enabled: true
+  qr_code:
+    enabled: true
+  email:
+    enabled: true
+  phone:
+    enabled: true
+  credit_card:
+    enabled: false
+  jwt:
+    enabled: true
+  api_key:
+    enabled: true
+  url_secret:
+    enabled: true
+
+verification:
+  enabled: true
+  mode: regions
+  reocr: true

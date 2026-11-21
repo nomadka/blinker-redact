@@ -1,0 +1,31 @@
+version: 1
+name: screenshot-default
+extends: base
+description: Browser screenshots. Faces, QR codes, emails, phones, cards, tokens.
+
+verification:
+  enabled: true
+  mode: regions
+  reocr: true
+
+entities:
+  face:
+    enabled: true
+  qr_code:
+    enabled: true
+  email:
+    enabled: true
+  phone:
+    enabled: true
+  credit_card:
+    enabled: true
+  jwt:
+    enabled: true
+  api_key:
+    enabled: true
+  url_secret:
+    enabled: true
+  ip_address:
+    enabled: true
+  mac_address:
+    enabled: true

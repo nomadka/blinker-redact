@@ -1,0 +1,83 @@
+[project]
+name = "blinker-redact"
+version = "0.1.0"
+description = "Local-first PII redaction for images, screenshots, documents, and PDFs"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "Blinker" }]
+keywords = ["pii", "redaction", "privacy", "ocr", "images", "agent", "mcp"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Security",
+  "Topic :: Multimedia :: Graphics",
+]
+dependencies = [
+  "pillow>=10.4",
+  "numpy>=1.26,<3",
+  "opencv-python-headless>=4.10",
+  "pydantic>=2.9",
+  "pyyaml>=6.0",
+  "typer>=0.15",
+  "rich>=13.9",
+  "winocr>=0.0.15; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+ocr = ["rapidocr>=3.10", "onnxruntime>=1.18"]
+pdf = ["pypdfium2>=4.30"]
+barcodes = ["zxing-cpp>=2.2"]
+semantic = ["gliner>=0.2.13"]
+llm = ["litellm>=1.60", "tiktoken>=0.8"]
+web = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.32",
+  "python-multipart>=0.0.12",
+]
+dev = [
+  "pytest>=8.3",
+  "pytest-cov>=6.0",
+  "ruff>=0.8",
+  "mypy>=1.13",
+  "qrcode[pil]>=8.0",
+]
+
+[project.scripts]
+blinker-redact = "blinker_redact.cli:app"
+bkr = "blinker_redact.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/blinker_redact"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/blinker_redact", "README.md", "configs"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = [
+  "E501",
+  # Typer's documented API uses function calls in default values.
+  "B008",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = ["slow: end-to-end tests that load OCR models"]
+
+[tool.mypy]
+python_version = "3.12"
+packages = ["blinker_redact"]
+ignore_missing_imports = true
+warn_unused_ignores = true

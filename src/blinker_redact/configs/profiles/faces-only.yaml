@@ -1,0 +1,29 @@
+version: 1
+name: faces-only
+extends: base
+description: Fastest profile. Faces only, no OCR, no verification OCR.
+
+verification:
+  enabled: true
+  mode: regions
+  reocr: false
+  qr_recheck: false
+  face_recheck: true
+
+entities:
+  face:
+    enabled: true
+  qr_code:
+    enabled: false
+  email:
+    enabled: false
+  phone:
+    enabled: false
+  credit_card:
+    enabled: false
+  jwt:
+    enabled: false
+  api_key:
+    enabled: false
+  url_secret:
+    enabled: false

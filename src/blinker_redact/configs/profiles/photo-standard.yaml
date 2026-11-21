@@ -1,0 +1,31 @@
+version: 1
+name: photo-standard
+extends: base
+description: Camera photos. Faces, plates, QR codes, and incidental contact text.
+
+verification:
+  mode: regions
+
+entities:
+  face:
+    enabled: true
+  qr_code:
+    enabled: true
+  license_plate:
+    enabled: true
+  email:
+    enabled: true
+  phone:
+    enabled: true
+  credit_card:
+    enabled: false
+  jwt:
+    enabled: false
+  api_key:
+    enabled: false
+  url_secret:
+    enabled: false
+  ip_address:
+    enabled: false
+  mac_address:
+    enabled: false

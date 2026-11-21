@@ -1,0 +1,187 @@
+version: 1
+name: base
+description: Shared defaults. Profiles extend this file.
+
+verification:
+  enabled: true
+  reocr: true
+  qr_recheck: true
+  face_recheck: true
+
+output:
+  jpeg_quality: 95
+  webp_quality: 95
+  strip_metadata: true
+  manifest: true
+
+redaction:
+  action: fill
+  margin_px: 3
+  color: [0, 0, 0]
+  blur_radius: 18
+  pixelate_blocks: 12
+
+entities:
+  face:
+    enabled: true
+    detector: face
+    threshold: 0.70
+    action: fill
+    description: Human faces and avatars.
+  qr_code:
+    enabled: true
+    detector: qr
+    action: fill
+    description: QR codes (can encode vCards, URLs, payment data).
+  barcode:
+    enabled: false
+    detector: barcode
+    action: fill
+    description: 1D barcodes (requires the barcodes extra).
+  email:
+    enabled: true
+    detector: ocr_regex
+    pattern: email
+    action: fill
+    description: Email addresses.
+  phone:
+    enabled: true
+    detector: ocr_regex
+    pattern: phone
+    action: fill
+    description: Phone numbers.
+  credit_card:
+    enabled: true
+    detector: ocr_regex
+    pattern: credit_card
+    action: fill
+    description: Payment card numbers (Luhn-validated).
+  ssn:
+    enabled: false
+    detector: ocr_regex
+    pattern: ssn
+    action: fill
+    description: US Social Security numbers.
+  iban:
+    enabled: false
+    detector: ocr_regex
+    pattern: iban
+    action: fill
+    description: IBAN bank account numbers.
+  bank_account:
+    enabled: false
+    detector: ocr_regex
+    pattern: bank_account
+    action: fill
+    description: Generic bank account numbers (high false-positive risk).
+  ip_address:
+    enabled: false
+    detector: ocr_regex
+    pattern: ip_address
+    action: fill
+    description: IPv4 and IPv6 addresses.
+  mac_address:
+    enabled: false
+    detector: ocr_regex
+    pattern: mac_address
+    action: fill
+    description: MAC addresses.
+  jwt:
+    enabled: true
+    detector: ocr_regex
+    pattern: jwt
+    action: fill
+    description: JSON Web Tokens.
+  api_key:
+    enabled: true
+    detector: ocr_regex
+    pattern: api_key
+    action: fill
+    description: Known API key formats (OpenAI, AWS, GitHub, Slack).
+  crypto_wallet:
+    enabled: false
+    detector: ocr_regex
+    pattern: crypto_wallet
+    action: fill
+    description: Bitcoin and Ethereum wallet addresses.
+  url_secret:
+    enabled: true
+    detector: ocr_regex
+    pattern: url_secret
+    action: fill
+    description: URLs carrying token/key/secret/password query parameters.
+  username:
+    enabled: false
+    detector: ocr_regex
+    pattern: username
+    action: fill
+    description: Account handles (requires a custom pattern or DOM hints).
+  person_name:
+    enabled: false
+    detector: gliner
+    labels: [person name]
+    threshold: 0.50
+    action: fill
+    description: Names in free text (requires the semantic extra).
+  address:
+    enabled: false
+    detector: gliner
+    labels: [address, location]
+    threshold: 0.50
+    action: fill
+    description: Postal addresses (requires the semantic extra).
+  date_of_birth:
+    enabled: false
+    detector: ocr_regex
+    pattern: date_of_birth
+    action: fill
+    description: Date-like strings; enable only for documents.
+  passport:
+    enabled: false
+    detector: ocr_regex
+    pattern: passport_mrz
+    action: fill
+    description: Passport MRZ lines.
+  driver_license:
+    enabled: false
+    detector: ocr_regex
+    pattern: driver_license
+    action: fill
+    description: Driver license numbers (generic, high false-positive risk).
+  national_id:
+    enabled: false
+    detector: ocr_regex
+    pattern: national_id
+    action: fill
+    description: Generic national ID numbers (high false-positive risk).
+  employee_id:
+    enabled: false
+    detector: ocr_regex
+    pattern: employee_id
+    action: fill
+    description: Example custom entity; edit the pattern per organization.
+  license_plate:
+    enabled: false
+    detector: plate
+    threshold: 0.45
+    action: fill
+    description: Vehicle license plates (requires Phase 2 model).
+  signature:
+    enabled: false
+    detector: signature
+    threshold: 0.40
+    action: fill
+    description: Handwritten signatures (requires Phase 2 model).
+  vin:
+    enabled: false
+    detector: ocr_regex
+    pattern: vin
+    action: fill
+    description: Vehicle identification numbers.
+  medical_record:
+    enabled: false
+    detector: gliner
+    labels: [medical record number, patient id]
+    threshold: 0.50
+    action: fill
+    description: Medical record identifiers (requires the semantic extra).

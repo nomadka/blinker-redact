@@ -1,0 +1,32 @@
+"""Detector protocol and shared image context."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Protocol
+
+import numpy as np
+from PIL import Image
+
+from ..config import ProfileConfig
+from ..types import Detection, TextSpan
+
+
+@dataclass(slots=True)
+class ImageContext:
+    image: Image.Image
+    bgr: np.ndarray
+    width: int
+    height: int
+    profile: ProfileConfig
+    capture_text: bool = False
+    ocr_spans: list[TextSpan] | None = None
+    warnings: list[str] = field(default_factory=list)
+
+
+class Detector(Protocol):
+    name: str
+
+    def available(self) -> bool: ...
+
+    def detect(self, ctx: ImageContext) -> list[Detection]: ...

@@ -1,0 +1,53 @@
+version: 1
+name: documents-strict
+extends: base
+description: Scanned documents and ID cards. Enables all text PII and document entities.
+
+verification:
+  enabled: true
+  reocr: true
+  qr_recheck: true
+  face_recheck: true
+
+entities:
+  face:
+    enabled: true
+  qr_code:
+    enabled: true
+  email:
+    enabled: true
+  phone:
+    enabled: true
+  credit_card:
+    enabled: true
+  ssn:
+    enabled: true
+  iban:
+    enabled: true
+  ip_address:
+    enabled: true
+  jwt:
+    enabled: true
+  api_key:
+    enabled: true
+  crypto_wallet:
+    enabled: true
+  url_secret:
+    enabled: true
+  person_name:
+    enabled: true
+  address:
+    enabled: true
+  date_of_birth:
+    enabled: true
+  passport:
+    enabled: true
+    detector: mrz
+  driver_license:
+    enabled: true
+  national_id:
+    enabled: true
+  vin:
+    enabled: true
+  signature:
+    enabled: true
