@@ -120,14 +120,20 @@ entities:
     enabled: false
     detector: gliner
     labels: [person name]
-    threshold: 0.50
+    threshold: 0.6
     action: fill
     description: Names in free text (requires the semantic extra).
+    options:
+      deny_labels: ["science", "engineering", "technology", "computer", "university",
+        "college", "institute", "academy", "school", "bachelor", "master", "doctor",
+        "phd", "degree", "diploma", "grade", "gpa", "cgpa", "percentage", "marks",
+        "score", "cumulative", "faculty", "department", "dean", "registrar", "professor",
+        "prof", "dr", "mr", "ms", "mrs", "lecturer", "faculty"]
   address:
     enabled: false
     detector: gliner
-    labels: [address, location]
-    threshold: 0.50
+    labels: [address]
+    threshold: 0.70
     action: fill
     description: Postal addresses (requires the semantic extra).
   date_of_birth:
@@ -152,6 +158,7 @@ entities:
     enabled: false
     detector: ocr_regex
     pattern: national_id
+    threshold: 0.80
     action: fill
     description: Generic national ID numbers (high false-positive risk).
   employee_id:
@@ -182,6 +189,6 @@ entities:
     enabled: false
     detector: gliner
     labels: [medical record number, patient id]
-    threshold: 0.50
+    threshold: 0.35
     action: fill
     description: Medical record identifiers (requires the semantic extra).

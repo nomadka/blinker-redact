@@ -22,6 +22,7 @@ from .detectors.ocr import get_text_spans
 from .detectors.ocr import is_available as ocr_available
 from .detectors.qr import QrDetector
 from .detectors.regex import find_text_detections
+from .detectors.semantic import SemanticDetector
 from .errors import DetectorUnavailable
 from .types import Detection, TextSpan, VerificationResult
 
@@ -42,6 +43,14 @@ def _text_entities(profile: ProfileConfig) -> set[str]:
     }
 
 
+def _semantic_entities(profile: ProfileConfig) -> set[str]:
+    return {
+        name
+        for name, cfg in profile.entities.items()
+        if cfg.enabled and cfg.detector == "gliner"
+    }
+
+
 def _text_leaks(
     spans: list[TextSpan],
     profile: ProfileConfig,
@@ -57,6 +66,25 @@ def _text_leaks(
         capture_text=capture_text,
         entity_names=entities,
     )
+
+
+def _semantic_leaks(
+    spans: list[TextSpan],
+    profile: ProfileConfig,
+    *,
+    capture_text: bool,
+) -> list[Detection]:
+    entities = _semantic_entities(profile)
+    if not entities:
+        return []
+    try:
+        detector = SemanticDetector(
+            labels=[label for name, cfg in profile.entities.items() if name in entities for label in cfg.labels],
+            threshold=min(cfg.threshold for name, cfg in profile.entities.items() if name in entities),
+        )
+        return detector.detect_spans(spans, capture_text=capture_text)
+    except DetectorUnavailable:
+        return []
 
 
 def _leak_dict(
@@ -144,6 +172,7 @@ def _verify_regions(
     checked: list[str] = []
     warnings: list[str] = []
     text_names = _text_entities(profile)
+    semantic_names = _semantic_entities(profile)
 
     text_detections = [d for d in detections if d.entity in text_names]
     if profile.verification.reocr and text_detections:
@@ -175,6 +204,23 @@ def _verify_regions(
                                 source_prefix="verify:regions:",
                             )
                         )
+                    # Semantic re-check on the same montage
+                    if semantic_names:
+                        for detection in _semantic_leaks(
+                            spans, profile, capture_text=captured_text
+                        ):
+                            original = _row_for_box(
+                                detection.box, montage.image.shape[0], montage.rows
+                            )
+                            if original is not None:
+                                detection.box = original.box
+                            leaks.append(
+                                _leak_dict(
+                                    detection,
+                                    capture_text=captured_text,
+                                    source_prefix="verify:regions:",
+                                )
+                            )
                 except DetectorUnavailable as exc:
                     warnings.append(f"Verification OCR failed: {exc}")
 
@@ -240,7 +286,8 @@ def _verify_full(
     ctx = _DetectContext(bgr=image_bgr, width=width, height=height)
 
     text_names = _text_entities(profile)
-    if profile.verification.reocr and text_names:
+    semantic_names = _semantic_entities(profile)
+    if profile.verification.reocr and (text_names or semantic_names):
         if not ocr_available():
             warnings.append(
                 "Verification skipped OCR: no OCR backend is installed. "
@@ -248,9 +295,21 @@ def _verify_full(
             )
         else:
             checked.extend(sorted(text_names))
+            if semantic_names:
+                checked.extend(sorted(semantic_names))
             try:
                 spans = get_text_spans(image_bgr, width, height)
                 for detection in _text_leaks(
+                    spans, profile, capture_text=captured_text
+                ):
+                    leaks.append(
+                        _leak_dict(
+                            detection,
+                            capture_text=captured_text,
+                            source_prefix="verify:full:",
+                        )
+                    )
+                for detection in _semantic_leaks(
                     spans, profile, capture_text=captured_text
                 ):
                     leaks.append(

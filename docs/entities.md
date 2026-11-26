@@ -40,8 +40,8 @@ more. `bkr entities` prints the same catalog at runtime.
 | `crypto_wallet` | Financial | OCR + regex | off | implemented |
 | `url_secret` | Digital credentials | OCR + regex | on | implemented |
 | `username` | Identity | OCR + regex | off | implemented, opt-in |
-| `person_name` | Identity | GLiNER | off | **planned** |
-| `address` | Contact | GLiNER | off | **planned** |
+| `person_name` | Identity | GLiNER | off | implemented |
+| `address` | Contact | GLiNER | off | implemented |
 | `date_of_birth` | Identity | OCR + regex | off | implemented, broad |
 | `passport` | Government | MRZ (+ legacy regex) | off | implemented |
 | `driver_license` | Government | OCR + regex | off | implemented, noisy |
@@ -50,7 +50,7 @@ more. `bkr entities` prints the same catalog at runtime.
 | `license_plate` | Vehicle | YOLO ONNX | off | **planned** |
 | `signature` | Identity | Signature model | off | **planned** |
 | `vin` | Vehicle | OCR + regex | off | implemented |
-| `medical_record` | Medical | GLiNER | off | **planned** |
+| `medical_record` | Medical | GLiNER | off | implemented |
 
 `implemented` means the detector runs today. `planned` means the entity can be
 enabled but the detector is not wired: Blinker emits a warning, skips it, and
@@ -77,27 +77,36 @@ heavily occluded faces, or faces smaller than a few dozen pixels.
 - It redacts the face box, not hair, ears outside the box, or identifying
   clothing/tattoos.
 
-### `person_name` — planned
+### `person_name` — implemented
 
-The profile entry exists and uses GLiNER labels (`person name`) with a default
-threshold of `0.50`, but the GLiNER detector is **not implemented in 0.1.0**.
-Enabling it (it is enabled by `documents-strict` and `financial`) produces:
+Detects person names in free text using the GLiNER PII model
+(`knowledgator/gliner-pii-edge-v1.0`), which is downloaded with
+`bkr models download --semantic`. The model classifies OCR spans rather than
+predicting pixel boxes, so name boxes are proportional slices of the originating
+OCR line.
 
-- a task warning: `Detector 'GLiNER semantic' is not implemented yet; related
-  entities were skipped.`
-- verification status `partial` instead of `verified`
-- task status `completed` instead of `verified`
+- Model: ONNX quantized (`onnx/model_quint8.onnx`, ~46 MB), loaded via
+  `onnxruntime`.
+- Default labels: `[person name]`.
+- Default threshold: `0.40` (tuned to balance recall vs. false positives on
+  organizations like "Acme Corp").
+- Requires the `[semantic]` extra (`uv sync --extra semantic`).
+- When the semantic extra or model is missing, Blinker emits a warning,
+  skips the entity, and downgrades verification to `partial`.
 
-Printed or handwritten names are therefore **not redacted by the current
-release**. Do not rely on those profiles for name redaction. Until the semantic
-detector ships, practical workarounds are:
+Example detections:
 
-1. Add a custom `ocr_regex` entity that matches the known names for your task.
-2. Crop or pre-mask the name region outside Blinker before sharing.
-3. Treat the output as incomplete and review it manually.
+| Text | Label | Score |
+|---|---|---|
+| "Patient: Jane Doe" | person name | 0.83 |
+| "Full Name: Maria Garcia Lopez" | person name | 0.84 |
+| "Dr. Alice Wong" | person name | 0.83 |
+| "John Smith" | person name | 0.62 |
+| "Prepared for: Acme Corp" | (false positive) | 0.77 |
 
-A planned semantic detector will classify OCR spans, not guess pixel boxes, so
-the existing box-accurate redaction path stays intact.
+At the default threshold, "Acme Corp" can still match. If your documents
+contain many organization names, raise the threshold or add a deny-list
+regex entity.
 
 ### `signature` — planned
 
@@ -109,13 +118,32 @@ Signatures are visually variable and often overlap printed text, which is why
 this is a dedicated model rather than a regex or generic contour heuristic.
 Until it ships, pre-mask signature areas or review outputs manually.
 
-### `address` — planned
+### `address` — implemented
 
-Uses GLiNER labels `[address, location]`, default threshold `0.50`, and is not
-implemented. Postal addresses printed in documents are not detected. The same
-workarounds as names apply. Note that `date_of_birth` and `national_id` regexes
-can catch fragments of an address (postal codes, house numbers) but are not a
-substitute.
+Detects postal addresses in free text using the same GLiNER PII model as
+`person_name`.
+
+- Default labels: `[address]` (the broader `location` label is omitted to
+  avoid over-redacting city names, country names, and bare numbers).
+- Default threshold: `0.45`.
+- Requires the `[semantic]` extra and model download.
+
+Example detections:
+
+| Text | Label | Score |
+|---|---|---|
+| "123 Main Street, Springfield, IL 62704" | address | 0.78 |
+| "22 Baker Street, London NW1 6XE" | address | 0.77 |
+| "1600 Pennsylvania Avenue NW, Washington, DC 20500" | address | 0.58 |
+| "TX 78701" | address | 0.57 |
+| "Springfield" | (suppressed) | 0.62 |
+| "Main Street" | (suppressed) | 0.50 |
+| "12345" | (suppressed) | 0.50 |
+| "United States" | (suppressed) | 0.52 |
+
+At the default threshold, isolated city names, street names, postal codes,
+and country names are suppressed. Full addresses with street + city + region
+are reliably detected.
 
 ### `date_of_birth` — implemented, but broad
 

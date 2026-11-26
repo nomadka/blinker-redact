@@ -18,6 +18,8 @@ from .detectors.ocr import get_text_spans
 from .detectors.ocr import warmup as ocr_warmup
 from .detectors.qr import QrDetector
 from .detectors.regex import find_text_detections
+from .detectors.semantic import find_semantic_detections
+from .detectors.semantic import warmup as semantic_warmup
 from .errors import DetectorUnavailable, InputError
 from .imaging import file_sha256, load_image, save_image
 from .manifest import build_manifest, write_manifest
@@ -36,7 +38,6 @@ _UNIMPLEMENTED = {
     "barcode": "barcode",
     "plate": "license plate",
     "signature": "signature",
-    "gliner": "GLiNER semantic",
 }
 
 
@@ -158,7 +159,9 @@ class RedactionEngine:
             ctx.warnings.extend(verify_warnings)
             timings["verify_ms"] = _ms(verify_start)
 
-        if verification.status == "verified" and self._has_unimplemented_enabled():
+        if verification.status == "verified" and (
+            self._has_unimplemented_enabled() or ctx.degraded
+        ):
             verification.status = "partial"
 
         timings["total_ms"] = _ms(started)
@@ -225,6 +228,7 @@ class RedactionEngine:
 
         all_detections: list[Detection] = []
         warnings: list[str] = []
+        degraded: set[str] = set()
         detect_totals: dict[str, float] = {}
         redact_total = 0.0
 
@@ -248,6 +252,7 @@ class RedactionEngine:
                 detection.meta["page"] = index
             all_detections.extend(detections)
             warnings.extend(ctx.warnings)
+            degraded.update(ctx.degraded)
 
             redact_start = perf_counter()
             redacted = apply_redactions(loaded.image, detections, self.profile)
@@ -308,7 +313,9 @@ class RedactionEngine:
                 warnings.append(f"PDF verification failed: {exc}")
             timings["verify_ms"] = _ms(verify_start)
 
-        if verification.status == "verified" and self._has_unimplemented_enabled():
+        if verification.status == "verified" and (
+            self._has_unimplemented_enabled() or degraded
+        ):
             verification.status = "partial"
 
         timings["total_ms"] = _ms(started)
@@ -404,35 +411,59 @@ class RedactionEngine:
         text_entities = {
             name: cfg for name, cfg in enabled.items() if cfg.detector == "ocr_regex"
         }
-        if text_entities:
+        semantic_entities = {
+            name: cfg for name, cfg in enabled.items() if cfg.detector == "gliner"
+        }
+        if text_entities or semantic_entities:
             ocr_start = perf_counter()
             try:
                 ctx.ocr_spans = get_text_spans(ctx.bgr, ctx.width, ctx.height)
                 timings["ocr_ms"] = _ms(ocr_start)
-                regex_start = perf_counter()
-                detections.extend(
-                    find_text_detections(
-                        ctx.ocr_spans,
-                        self.profile,
-                        capture_text=ctx.capture_text,
-                        entity_names=set(text_entities),
+                if text_entities:
+                    regex_start = perf_counter()
+                    detections.extend(
+                        find_text_detections(
+                            ctx.ocr_spans,
+                            self.profile,
+                            capture_text=ctx.capture_text,
+                            entity_names=set(text_entities),
+                        )
                     )
-                )
-                timings["regex_ms"] = _ms(regex_start)
+                    timings["regex_ms"] = _ms(regex_start)
+                if semantic_entities and ctx.ocr_spans:
+                    semantic_start = perf_counter()
+                    try:
+                        detections.extend(
+                            find_semantic_detections(
+                                ctx.ocr_spans,
+                                self.profile,
+                                capture_text=ctx.capture_text,
+                                entity_names=set(semantic_entities),
+                            )
+                        )
+                    except DetectorUnavailable as exc:
+                        ctx.degraded.add("gliner")
+                        ctx.warnings.append(str(exc))
+                    timings["semantic_ms"] = _ms(semantic_start)
             except DetectorUnavailable as exc:
                 timings["ocr_ms"] = _ms(ocr_start)
+                ctx.degraded.add("ocr")
+                if semantic_entities:
+                    ctx.degraded.add("gliner")
                 ctx.warnings.append(str(exc))
 
         detect_start = perf_counter()
         for name, cfg in enabled.items():
-            if cfg.detector == "ocr_regex":
+            if cfg.detector in {"ocr_regex", "gliner"}:
                 continue
             detector = self._detector_for(cfg.detector, cfg.threshold, ctx)
             if detector is None:
+                ctx.degraded.add(cfg.detector)
                 continue
             try:
                 results = detector.detect(ctx)  # type: ignore[attr-defined]
             except Exception as exc:  # noqa: BLE001 - a detector must not kill the task
+                ctx.degraded.add(cfg.detector)
                 ctx.warnings.append(
                     f"Detector '{cfg.detector}' for entity '{name}' failed: {exc}"
                 )
@@ -475,8 +506,13 @@ class RedactionEngine:
     # --------------------------------------------------------------------- warmup
     def warmup(self) -> None:
         """Load models ahead of the first task (server startup, benchmarks)."""
-        if any(cfg.enabled and cfg.detector == "ocr_regex" for cfg in self.profile.entities.values()):
+        if any(
+            cfg.enabled and cfg.detector in {"ocr_regex", "gliner"}
+            for cfg in self.profile.entities.values()
+        ):
             ocr_warmup()
+        if any(cfg.enabled and cfg.detector == "gliner" for cfg in self.profile.entities.values()):
+            semantic_warmup()
         blank = np.full((64, 64, 3), 255, dtype=np.uint8)
         from PIL import Image
 

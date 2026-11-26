@@ -22,6 +22,9 @@ class ImageContext:
     capture_text: bool = False
     ocr_spans: list[TextSpan] | None = None
     warnings: list[str] = field(default_factory=list)
+    # Detectors that could not run or were incomplete. Any entry prevents the
+    # task from claiming a fully verified result.
+    degraded: set[str] = field(default_factory=set)
 
 
 class Detector(Protocol):

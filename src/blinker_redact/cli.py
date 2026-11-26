@@ -342,18 +342,39 @@ def usage_command(
 
 
 # --------------------------------------------------------------------------- models
+YUNET_FILENAME = "face_detection_yunet_2023mar.onnx"
+YUNET_URL = (
+    "https://github.com/opencv/opencv_zoo/raw/main/models/"
+    "face_detection_yunet/face_detection_yunet_2023mar.onnx"
+)
+
+SEMANTIC_MODEL_DIR = "gliner-pii-edge-v1.0"
+SEMANTIC_HF_REPO = "knowledgator/gliner-pii-edge-v1.0"
+SEMANTIC_FILES = (
+    "gliner_config.json",
+    "tokenizer.json",
+    "tokenizer_config.json",
+    "special_tokens_map.json",
+    "onnx/model_quint8.onnx",
+)
+
+
 @models_app.command("download")
 def models_download(
     force: bool = typer.Option(False, "--force", help="Download again if present."),
+    semantic: bool = typer.Option(
+        False, "--semantic", help="Also download GLiNER PII model (~51 MB)."
+    ),
 ) -> None:
-    """Download the YuNet face detector (~232 KB)."""
+    """Download model weights. By default fetches the YuNet face detector (~232 KB)."""
     import urllib.error
     import urllib.request
 
     target_dir = model_dir()
     target_dir.mkdir(parents=True, exist_ok=True)
-    target = target_dir / YUNET_FILENAME
 
+    # Face detector
+    target = target_dir / YUNET_FILENAME
     if target.is_file() and not force:
         console.print(f"Already present: [cyan]{target}[/]")
     else:
@@ -371,6 +392,38 @@ def models_download(
 
     digest = hashlib.sha256(target.read_bytes()).hexdigest()
     console.print(f"SHA-256: [dim]{digest}[/]")
+
+    # Semantic model
+    if semantic:
+        _download_semantic_model(target_dir, force)
+
+
+def _download_semantic_model(target_dir: Path, force: bool) -> None:
+    from huggingface_hub import snapshot_download
+
+    target = target_dir / SEMANTIC_MODEL_DIR
+    if target.is_dir() and not force:
+        console.print(f"Already present: [cyan]{target}[/]")
+        return
+
+    console.print(f"Downloading GLiNER PII model -> [cyan]{target}[/]")
+    try:
+        snapshot_download(
+            repo_id=SEMANTIC_HF_REPO,
+            local_dir=str(target),
+            allow_patterns=list(SEMANTIC_FILES),
+            local_dir_use_symlinks=False,
+        )
+    except Exception as exc:  # noqa: BLE001
+        _handle_error(f"Could not download {SEMANTIC_HF_REPO}: {exc}")
+        return
+
+    # Verify all files
+    missing = [f for f in SEMANTIC_FILES if not (target / f).is_file()]
+    if missing:
+        console.print(f"[yellow]Warning: missing files: {missing}[/]")
+    else:
+        console.print("All files downloaded successfully.")
 
 
 @models_app.command("list")

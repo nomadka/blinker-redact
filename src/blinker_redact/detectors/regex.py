@@ -16,7 +16,11 @@ from datetime import datetime
 from ..config import ProfileConfig
 from ..types import Box, Detection, TextSpan
 
+# Simple validator: value -> bool
 Validator = Callable[[str], bool]
+
+# Contextual validator: (full_text, match_start, match_end, matched_value) -> bool
+ContextualValidator = Callable[[str, int, int, str], bool]
 
 
 def luhn_valid(value: str) -> bool:
@@ -59,6 +63,54 @@ def phone_valid(value: str) -> bool:
     return not (len(digits) >= 13 and luhn_valid(value))
 
 
+BIRTH_KEYWORDS = [
+    # English - full words
+    "birth", "born", "date of birth", "birthdate", "birth day",
+    # English - abbreviations (with and without dots)
+    "dob", "d.o.b.", "d.o.b", "d.o.b.", "dob.", "d.o.b",
+    "d.o.b:", "dob:", "date of birth:",
+    # English - form labels
+    "date of birth:", "birth date", "birth date:", "birthday", "birthday:",
+    # German
+    "geburtstag", "geburtsdatum", "geburtsort", "geboren", "geb. am", "geb.am",
+    # French
+    "née", "né", "date de naissance", "naissance", "date naissance",
+    # Spanish
+    "fecha de nacimiento", "nacimiento", "nacido", "nacida", "fecha nacimiento",
+    # Portuguese
+    "data de nascimento", "nascimento", "nascido", "nascida", "data nasc",
+    # Italian
+    "data di nascita", "nascita", "nato", "nata", "luogo di nascita",
+    # Dutch
+    "geboortedatum", "geboorteplaats", "geboren", "geboorte datum",
+    # Polish
+    "data urodzenia", "urodzenia", "ur.", "miejsce urodzenia",
+    # Russian (transliterated)
+    "data rozhdeniya", "rozhdenie", "mesto rozhdeniya",
+    # Chinese (common transliterations)
+    "chu sheng ri qi", "sheng ri", "chu sheng di",
+    # Japanese (common transliterations)
+    "seinengappi", "shusseichi", "umare",
+    # Korean (common transliterations)
+    "saengil", "chulsengji", "chulseng",
+    # Arabic (common transliterations)
+    "tawlid", "tarikh al-wilada", "makaan al-wilada",
+    # Hindi (common transliterations)
+    "janm tithi", "janm sthan", "janam",
+]
+
+KEYWORD_WINDOW_CHARS = 80  # characters to look around the date match (slightly wider)
+
+
+def _has_birth_keyword_nearby(text: str, match_start: int, match_end: int, _matched_value: str) -> bool:
+    """Check if a birth-related keyword appears near the date match."""
+    # Look before and after the match
+    window_start = max(0, match_start - KEYWORD_WINDOW_CHARS)
+    window_end = min(len(text), match_end + KEYWORD_WINDOW_CHARS)
+    context = text[window_start:window_end].lower()
+    return any(kw in context for kw in BIRTH_KEYWORDS)
+
+
 def date_valid(value: str) -> bool:
     for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%Y.%m.%d", "%d/%m/%Y", "%m/%d/%Y", "%d.%m.%Y"):
         try:
@@ -98,6 +150,7 @@ class PatternSpec:
     name: str
     regex: re.Pattern[str]
     validator: Validator | None = None
+    contextual_validator: ContextualValidator | None = None
 
 
 _PATTERN_DEFS: dict[str, tuple[str, Validator | None]] = {
@@ -144,6 +197,7 @@ _PATTERN_DEFS: dict[str, tuple[str, Validator | None]] = {
         r"\b(?:(?:19|20)\d{2}[-/.](?:0?[1-9]|1[0-2])[-/.](?:0?[1-9]|[12]\d|3[01])"
         r"|(?:0?[1-9]|[12]\d|3[01])[-/.](?:0?[1-9]|1[0-2])[-/.](?:19|20)\d{2})\b",
         date_valid,
+        _has_birth_keyword_nearby,
     ),
     "passport_mrz": (r"(?<![A-Z0-9<])[A-Z0-9<]{28,44}(?![A-Z0-9<])", mrz_valid),
     "driver_license": (r"\b[A-Z]{1,2}\d{5,8}\b", None),
@@ -164,10 +218,15 @@ class PatternRegistry:
         if name_or_regex in self._cache:
             return self._cache[name_or_regex]
         if name_or_regex in _PATTERN_DEFS:
-            raw, validator = _PATTERN_DEFS[name_or_regex]
-            spec = PatternSpec(name_or_regex, re.compile(raw, re.IGNORECASE), validator)
+            entry = _PATTERN_DEFS[name_or_regex]
+            if len(entry) == 3:
+                raw, validator, contextual_validator = entry
+            else:
+                raw, validator = entry
+                contextual_validator = None
+            spec = PatternSpec(name_or_regex, re.compile(raw, re.IGNORECASE), validator, contextual_validator)
         else:
-            spec = PatternSpec(name_or_regex, re.compile(name_or_regex, re.IGNORECASE), None)
+            spec = PatternSpec(name_or_regex, re.compile(name_or_regex, re.IGNORECASE), None, None)
         self._cache[name_or_regex] = spec
         return spec
 
@@ -204,7 +263,14 @@ def find_text_detections(
             for spec in specs:
                 for match in spec.regex.finditer(span.text):
                     value = match.group(0)
+                    # Run simple validator if present
                     if spec.validator is not None and not spec.validator(value):
+                        continue
+                    # Run contextual validator if present
+                    if spec.contextual_validator is not None and not spec.contextual_validator(span.text, match.start(), match.end(), value):
+                        continue
+                    # Apply entity threshold (filters by OCR confidence)
+                    if span.confidence < cfg.threshold:
                         continue
                     box: Box = span.sub_box(match.start(), match.end())
                     detections.append(
