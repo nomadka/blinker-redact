@@ -241,10 +241,33 @@ class MtzDetector:
         return True
 
     def detect(self, ctx: ImageContext) -> list[Detection]:
+        # If document detector found an MRZ zone, use that region
+        if ctx.document_result and ctx.document_result.regions:
+            mrz_region = next((r for r in ctx.document_result.regions if r.name == "mrz_zone"), None)
+            if mrz_region and ctx.document_result.guide_mrz:
+                # Crop OCR spans to MRZ region
+                spans = self._filter_spans_to_region(ctx.ocr_spans or [], mrz_region.box)
+                if spans:
+                    return self._detect_mrz_in_spans(spans, ctx)
+        
+        # Fallback: run on all spans
         spans = ctx.ocr_spans or []
         if not spans:
             return []
+        return self._detect_mrz_in_spans(spans, ctx)
 
+    def _filter_spans_to_region(self, spans: list[TextSpan], region_box: Box) -> list[TextSpan]:
+        """Filter OCR spans to those intersecting the given region."""
+        region_x1, region_y1, region_x2, region_y2 = region_box.to_pixels(1, 1)  # Will be scaled by caller
+        # We need to check intersection - but spans are normalized, region_box is normalized
+        filtered = []
+        for span in spans:
+            if (span.box.x < region_box.x2 and span.box.x2 > region_box.x and
+                span.box.y < region_box.y2 and span.box.y2 > region_box.y):
+                filtered.append(span)
+        return filtered
+
+    def _detect_mrz_in_spans(self, spans: list[TextSpan], ctx: ImageContext) -> list[Detection]:
         # Group spans by line (same y, overlapping x)
         lines: dict[float, list[TextSpan]] = {}
         for span in spans:

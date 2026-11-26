@@ -10,6 +10,7 @@ from PIL import Image
 
 from ..config import ProfileConfig
 from ..types import Detection, TextSpan
+from .document_types import DocumentResult
 
 
 @dataclass(slots=True)
@@ -25,6 +26,8 @@ class ImageContext:
     # Detectors that could not run or were incomplete. Any entry prevents the
     # task from claiming a fully verified result.
     degraded: set[str] = field(default_factory=set)
+    # Document detection result for guiding other detectors
+    document_result: DocumentResult | None = None
 
 
 class Detector(Protocol):

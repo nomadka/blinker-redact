@@ -51,3 +51,11 @@ entities:
     enabled: true
   signature:
     enabled: true
+  document:
+    enabled: true
+    threshold: 0.50
+    options:
+      use_warp: true
+      guide_mrz: true
+      guide_signature: true
+      guide_face: true

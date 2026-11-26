@@ -13,6 +13,7 @@ import numpy as np
 from .config import ProfileConfig, finalize_profile
 from .detectors.barcode import BarcodeDetector
 from .detectors.base import ImageContext
+from .detectors.document import DocumentDetector, DocumentResult
 from .detectors.face import FaceDetector
 from .detectors.mrz import MtzDetector
 from .detectors.ocr import get_text_spans
@@ -456,6 +457,7 @@ class RedactionEngine:
                 ctx.warnings.append(str(exc))
 
         detect_start = perf_counter()
+        document_result: DocumentResult | None = None
         for name, cfg in enabled.items():
             if cfg.detector in {"ocr_regex", "gliner"}:
                 continue
@@ -470,6 +472,12 @@ class RedactionEngine:
                 ctx.warnings.append(
                     f"Detector '{cfg.detector}' for entity '{name}' failed: {exc}"
                 )
+                continue
+            if isinstance(results, DocumentResult):
+                # Document detector returns guidance, not detections
+                document_result = results
+                # Store in context for other detectors to use
+                ctx.document_result = document_result
                 continue
             for detection in results:
                 detection.entity = name
@@ -512,6 +520,11 @@ class RedactionEngine:
             if key not in self._detectors:
                 self._detectors[key] = BarcodeDetector()
             return self._detectors[key]
+        if detector_name == "document":
+            key = ("document", threshold)
+            if key not in self._detectors:
+                self._detectors[key] = DocumentDetector(threshold=threshold)
+            return self._detectors[key]
 
         label = _UNIMPLEMENTED.get(detector_name, detector_name)
         if detector_name not in self._warned_detectors:
@@ -535,6 +548,9 @@ class RedactionEngine:
             signature_warmup()
         if any(cfg.enabled and cfg.detector == "plate" for cfg in self.profile.entities.values()):
             plate_warmup()
+        if any(cfg.enabled and cfg.detector == "document" for cfg in self.profile.entities.values()):
+            from .detectors.document import warmup as document_warmup
+            document_warmup()
         blank = np.full((64, 64, 3), 255, dtype=np.uint8)
         from PIL import Image
 
@@ -547,7 +563,7 @@ class RedactionEngine:
             profile=self.profile,
         )
         for cfg in self.profile.enabled_entities().values():
-            if cfg.detector in {"face", "qr", "mrz", "signature", "plate", "barcode"}:
+            if cfg.detector in {"face", "qr", "mrz", "signature", "plate", "barcode", "document"}:
                 detector = self._detector_for(cfg.detector, cfg.threshold, ctx)
                 if detector is not None:
                     detector.detect(ctx)  # type: ignore[attr-defined]

@@ -118,7 +118,9 @@ def test_mrz_detector_on_spans() -> None:
         height = 1080
         ocr_spans = spans
         warnings = []
+        document_result = None
         capture_text = True
+        document_result = None
 
     ctx = MockCtx()
     detections = detector.detect(ctx)
@@ -153,7 +155,9 @@ def test_mrz_metadata_is_private_without_capture_text() -> None:
         height = 1080
         ocr_spans = spans
         warnings = []
+        document_result = None
         capture_text = False
+        document_result = None
 
     detections = detector.detect(MockCtx())
     assert len(detections) == 1
@@ -178,6 +182,7 @@ def test_mrz_detector_ignores_short_lines() -> None:
         height = 1080
         ocr_spans = spans
         warnings = []
+        document_result = None
 
     ctx = MockCtx()
     detections = detector.detect(ctx)

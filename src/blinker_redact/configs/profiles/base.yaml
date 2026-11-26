@@ -179,6 +179,17 @@ entities:
     threshold: 0.30
     action: fill
     description: Handwritten signatures (requires Phase 2 model; threshold lowered for real-world signatures).
+  document:
+    enabled: false
+    detector: document
+    threshold: 0.50
+    action: fill
+    description: Identity document detector (classifies doc type, guides MRZ/signature/face).
+    options:
+      use_warp: true
+      guide_mrz: true
+      guide_signature: true
+      guide_face: true
   vin:
     enabled: false
     detector: ocr_regex

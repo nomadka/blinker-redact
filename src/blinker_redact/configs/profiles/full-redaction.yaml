@@ -75,7 +75,11 @@ entities:
   medical_record:
     enabled: true
 
-  # NOT IMPLEMENTED - left disabled to avoid warnings/partial verification
-  # barcode:     # requires [barcodes] extra + zxing-cpp detector
-  # license_plate: # requires YOLOv8 plate ONNX model
-  # signature:   # requires dedicated signature detection model
+  # Document detector (guides MRZ/signature/face)
+  document:
+    enabled: true
+    options:
+      use_warp: true
+      guide_mrz: true
+      guide_signature: true
+      guide_face: true
