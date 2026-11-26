@@ -176,9 +176,9 @@ entities:
   signature:
     enabled: false
     detector: signature
-    threshold: 0.40
+    threshold: 0.30
     action: fill
-    description: Handwritten signatures (requires Phase 2 model).
+    description: Handwritten signatures (requires Phase 2 model; threshold lowered for real-world signatures).
   vin:
     enabled: false
     detector: ocr_regex

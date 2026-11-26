@@ -116,7 +116,7 @@ with `bkr models download --signature`. The model predicts signature regions
 directly from pixels.
 
 - Model: ONNX (`model.onnx`, ~26 MB), loaded via `onnxruntime`.
-- Default threshold: `0.40`.
+- Default threshold: `0.30` (lowered to improve recall on real-world signatures).
 - Input resolution: 640×640 (letterbox resize preserves aspect ratio).
 - Latency: ~55 ms p50 / 85 ms p95 (CPU).
 
@@ -129,9 +129,11 @@ Blinker applies heuristic filtering:
 - Aspect ratio: 0.1–10
 - Non-maximum suppression (IoU 0.45)
 
-This works well for clear signatures on documents but may miss faint signatures
+This works well for clear signatures on documents but may miss very faint signatures
 or produce false positives on complex backgrounds. For production use with
-specific document types, consider fine-tuning a custom YOLOv8 model.
+specific document types, consider fine-tuning a custom YOLOv8 model. If signatures
+are still missed, try lowering the threshold further in your custom profile
+(e.g., `threshold: 0.25`).
 
 Example:
 ```bash
