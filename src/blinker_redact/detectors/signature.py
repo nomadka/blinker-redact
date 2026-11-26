@@ -128,17 +128,42 @@ def _preprocess(image_bgr: np.ndarray) -> np.ndarray:
     return img
 
 
+def _preprocess(image_bgr: np.ndarray) -> tuple[np.ndarray, tuple[float, float], tuple[int, int]]:
+    """Letterbox resize to 640x640, normalize, return (input_tensor, scale, (pad_top, pad_left))."""
+    h, w = image_bgr.shape[:2]
+    scale = min(SIGNATURE_INPUT_SIZE / w, SIGNATURE_INPUT_SIZE / h)
+    new_w, new_h = int(w * scale), int(h * scale)
+    resized = cv2.resize(image_bgr, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
+
+    # Letterbox pad
+    canvas = np.full((SIGNATURE_INPUT_SIZE, SIGNATURE_INPUT_SIZE, 3), 114, dtype=np.uint8)
+    top = (SIGNATURE_INPUT_SIZE - new_h) // 2
+    left = (SIGNATURE_INPUT_SIZE - new_w) // 2
+    canvas[top:top + new_h, left:left + new_w] = resized
+
+    # Normalize: ImageNet mean/std, BGR->RGB, HWC->NCHW
+    img = canvas[:, :, ::-1].astype(np.float32) / 255.0  # BGR->RGB, [0,1]
+    mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)
+    std = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+    img = (img - mean) / std
+    img = np.transpose(img, (2, 0, 1))  # HWC->CHW
+    img = np.expand_dims(img, 0)  # NCHW
+    return img, scale, (top, left)
+
+
 def _postprocess(
     logits: np.ndarray,
     pred_boxes: np.ndarray,
     orig_w: int,
     orig_h: int,
     threshold: float,
+    scale: float,
+    padding: tuple[int, int],
 ) -> list[Detection]:
     """Convert YOLOS outputs to Detection list.
 
     logits: [1, 100, 2] - class scores (signature, background)
-    pred_boxes: [1, 100, 4] - cx, cy, w, h normalized 0-1
+    pred_boxes: [1, 100, 4] - cx, cy, w, h normalized 0-1 (relative to 640x640 input)
 
     Note: This model has a known issue where it predicts "signature" for all
     100 queries even on blank images. We apply heuristic filtering:
@@ -151,7 +176,7 @@ def _postprocess(
 
     # logits: [1, 100, 2] -> class 0 is signature
     scores = logits[0, :, 0]  # [100]
-    boxes = pred_boxes[0]  # [100, 4] cx, cy, w, h normalized
+    boxes = pred_boxes[0]  # [100, 4] cx, cy, w, h normalized 0-1 (relative to 640x640)
 
     # Apply sigmoid
     scores = 1 / (1 + np.exp(-scores))
@@ -164,14 +189,25 @@ def _postprocess(
     scores = scores[mask]
     boxes = boxes[mask]
 
-    # Convert normalized cx,cy,w,h to pixel coordinates
-    cx, cy, w, h = boxes[:, 0], boxes[:, 1], boxes[:, 2], boxes[:, 3]
+    # Boxes are normalized 0-1 relative to 640x640 input
+    # Convert to 640x640 pixel coordinates first
+    cx_640 = boxes[:, 0] * SIGNATURE_INPUT_SIZE
+    cy_640 = boxes[:, 1] * SIGNATURE_INPUT_SIZE
+    w_640 = boxes[:, 2] * SIGNATURE_INPUT_SIZE
+    h_640 = boxes[:, 3] * SIGNATURE_INPUT_SIZE
 
-    # Boxes are normalized 0-1 relative to input size
-    x1 = (cx - w / 2) * orig_w
-    y1 = (cy - h / 2) * orig_h
-    x2 = (cx + w / 2) * orig_w
-    y2 = (cy + h / 2) * orig_h
+    # Remove letterbox padding
+    pad_top, pad_left = padding
+    cx_orig = (cx_640 - pad_left) / scale
+    cy_orig = (cy_640 - pad_top) / scale
+    w_orig = w_640 / scale
+    h_orig = h_640 / scale
+
+    # Convert to x1, y1, x2, y2 in original image coordinates
+    x1 = cx_orig - w_orig / 2
+    y1 = cy_orig - h_orig / 2
+    x2 = cx_orig + w_orig / 2
+    y2 = cy_orig + h_orig / 2
 
     # Heuristic filters for model's overconfidence issue
     areas = (x2 - x1) * (y2 - y1)
@@ -249,6 +285,6 @@ class SignatureDetector:
 
     def detect(self, ctx: ImageContext) -> list[Detection]:
         session = get_session()
-        input_tensor = _preprocess(ctx.bgr)
+        input_tensor, scale, padding = _preprocess(ctx.bgr)
         logits, pred_boxes = session.run(None, {"pixel_values": input_tensor})
-        return _postprocess(logits, pred_boxes, ctx.width, ctx.height, self.threshold)
+        return _postprocess(logits, pred_boxes, ctx.width, ctx.height, self.threshold, scale, padding)
