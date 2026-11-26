@@ -143,12 +143,12 @@ add a new entity, add a map entry with at least `detector` and `pattern`.
 | `enabled` | bool | `false` | Whether the entity participates in this task. |
 | `detector` | string | required | `face`, `qr`, `mrz`, `ocr_regex`, `gliner`, `plate`, `signature`, or `barcode`. |
 | `action` | `fill`/`blur`/`pixelate` | profile action | Optional per-entity override. |
-| `threshold` | float | `0.5` | 0.0–1.0. Used by face and planned GLiNER/plate/signature detectors; regex/QR/MRZ ignore it. |
+| `threshold` | float | `0.5` | 0.0–1.0. Used by face, GLiNER, plate, and signature detectors; regex/QR/MRZ ignore it. |
 | `pattern` | string | none | A built-in pattern name or a raw regex, for `ocr_regex`. |
 | `patterns` | list of strings | `[]` | Several patterns for one entity. Replaces an inherited list, does not append. |
-| `labels` | list of strings | `[]` | Semantic labels for planned GLiNER entities. |
+| `labels` | list of strings | `[]` | Semantic labels for GLiNER entities. |
 | `description` | string | `""` | Human documentation; shown in the catalog for base entities. |
-| `options` | map | `{}` | Reserved; accepted but unused. |
+| `options` | map | `{}` | Detector-specific options. Currently: `batch_size`, `min_chars` for `gliner`; `deny_labels` for `gliner`. |
 
 Built-in regex names usable in `pattern`:
 
@@ -232,6 +232,14 @@ redaction:
   margin_px: 4
 output:
   manifest: true
+entities:
+  person_name:
+    options:
+      deny_labels: ["science", "engineering", "technology", "computer", "university",
+        "college", "institute", "academy", "school", "bachelor", "master", "doctor",
+        "phd", "degree", "diploma", "grade", "gpa", "cgpa", "percentage", "marks",
+        "score", "cumulative", "faculty", "department", "dean", "registrar", "professor",
+        "prof", "dr", "mr", "ms", "mrs", "lecturer", "faculty"]
 ```
 
 ### Fast agent screenshots

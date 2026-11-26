@@ -36,14 +36,20 @@ it records a manifest and compute ledger entry for every task.
 `0.1.0` alpha. Phase 1 (core + screenshot MVP) is complete; Phase 2 is in
 progress.
 
-Implemented today: text PII via regex/OCR, faces, QR codes, MRZ, image and PDF
+Implemented today: text PII via regex/OCR, faces, QR codes, MRZ, **person names,
+addresses, medical records (GLiNER)**, **handwritten signatures (YOLOS-tiny)**,
+**license plates (YOLOv8)**, **1D/2D barcodes (zxing-cpp)**, image and PDF
 redaction, verification, manifests, usage ledger, profiles, and benchmarks.
 
-Not implemented yet: person names, postal addresses, handwritten signatures,
-license plates, 1D barcodes, GLiNER semantic detection, MCP server, and web UI.
-Profiles that enable those entities report `partial` verification and a warning
-instead of silently claiming success. **Do not rely on `documents-strict` to hide
-printed names or signatures yet.** See [Entities](docs/entities.md).
+Still pending: MCP server, web UI, ID card classifier, plugin API.
+
+**`documents-strict` now covers printed names, addresses, and signatures.**
+See [Entities](docs/entities.md) for current limitations.
+
+```powershell
+# Download all models (face, GLiNER, signature)
+uv run bkr models download --semantic --signature
+```
 
 ## Install
 
@@ -74,6 +80,17 @@ uv run bkr redact scan.pdf --profile documents-strict --dpi 300 -o scan.clean.pd
 
 # Machine-readable result for an agent
 uv run bkr redact shot.png -o clean.png --profile browser-agent --json
+
+# Camera photo with license plates (place model at ~/.blinker-redact/models/license_plate_yolov8n.onnx)
+uv run bkr redact photo.jpg --profile photo-standard -o photo.clean.jpg
+
+# Document with signatures (downloads ~26 MB model)
+uv run bkr models download --signature
+uv run bkr redact contract.pdf --profile documents-strict -o contract.clean.pdf
+
+# Package scan with barcodes (install barcodes extra)
+uv sync --extra barcodes
+uv run bkr redact package.jpg --enable barcode
 ```
 
 Every CLI command has help:
@@ -128,7 +145,9 @@ Full schema, merge rules, and examples: [Profiles](docs/profiles.md) and
 
 1. Normalize the image (EXIF orientation, RGB) and keep a BGR working copy.
 2. Run OCR once when any text entity is enabled; cache spans with boxes.
-3. Run enabled detectors: regex PII, faces, QR, MRZ, and future semantic models.
+3. Run enabled detectors: regex PII, faces, QR, MRZ, **person names/addresses
+   (GLiNER)**, **signatures (YOLOS-tiny)**, **license plates (YOLOv8)**,
+   **barcodes (zxing-cpp)**.
 4. Apply opaque fill with a small margin (blur/pixelate are opt-in).
 5. Re-read the written output and flag surviving PII as `leak_detected`.
 6. Write a manifest with normalized boxes, hashes, timings, and no raw text
@@ -167,9 +186,12 @@ screenshot with `screenshot-default` and region verification:
 
 | Workload | Result |
 |---|---|
-| Full pipeline | **~1.0 s p50 / ~1.6 s p95** |
+| Full pipeline (`screenshot-default`) | **~1.0 s p50 / ~1.6 s p95** |
 | OCR alone | ~0.5–0.6 s |
 | A4 PDF at 200 DPI, `documents-strict`, full verify | ~2.0–2.2 s per page warm |
+| Signature detection (YOLOS-tiny) | ~55 ms p50 / ~85 ms p95 |
+| License plate detection (YOLOv8n) | ~35 ms p50 / ~55 ms p95 |
+| Barcode detection (zxing-cpp) | ~20 ms p50 / ~60 ms p95 |
 | Cold CLI start | ~4.6–5.0 s |
 
 Choose region verification for speed or full verification when a detector miss

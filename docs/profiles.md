@@ -48,9 +48,9 @@ not intended as a task profile; the other six are ready to use.
 |---|---|---|---|
 | `screenshot-default` | Browser/app screenshots | regions | faces, QR, contact, payment, tokens, network IDs |
 | `browser-agent` | Screenshots for browser agents | regions | same as screenshot-default without card numbers |
-| `documents-strict` | IDs, passports, scans, forms | full | all text entities, MRZ, faces, QR; names/addresses/signature pending |
-| `photo-standard` | Camera photos | regions | faces, QR, contact; plates pending |
-| `financial` | Statements, invoices, payment screens | full | contact, cards, bank, crypto, QR; names/addresses pending |
+| `documents-strict` | IDs, passports, scans, forms | full | all text entities, MRZ, faces, QR, names, addresses, signature |
+| `photo-standard` | Camera photos | regions | faces, QR, contact, license plates |
+| `financial` | Statements, invoices, payment screens | full | contact, cards, bank, crypto, QR, names, addresses |
 | `faces-only` | Maximum speed, no OCR | regions, face only | faces |
 | `base` | Shared defaults for custom profiles | full | eight common entities |
 
@@ -112,12 +112,6 @@ The strongest built-in profile: whole-output verification, MRZ parsing for
 passports and ID cards, and all government/financial text formats. Use it for
 scanned IDs, passports, insurance forms, and document photos.
 
-**Important limitation in 0.1.0:** `person_name`, `address`, and `signature` are
-enabled, but their detectors are not implemented yet. The engine emits a warning
-and downgrades successful verification from `verified` to `partial`, which maps
-to task status `completed`. Do not treat a `documents-strict` output as covering
-printed names or handwritten signatures yet. See [Entities](entities.md#identity-entities).
-
 ```powershell
 uv run bkr redact passport.jpg --profile documents-strict --capture-text
 uv run bkr redact scan.pdf --profile documents-strict --dpi 300 -o scan.clean.pdf
@@ -135,9 +129,8 @@ entities disabled:
 ```
 
 For camera photos rather than screenshots. It avoids credential and payment
-patterns that rarely appear in photos. **License plates are enabled but not yet
-implemented**, so this profile also reports `partial`/`completed` rather than
-`verified`.
+patterns that rarely appear in photos. License plates are detected using a
+YOLOv8 ONNX model (user-provided).
 
 ```powershell
 uv run bkr redact photo.jpg --profile photo-standard -o photo.clean.jpg
@@ -159,8 +152,6 @@ For statements, invoices, receipts, and payment screenshots. It keeps the
 high-risk financial identifiers and whole-page verification. `bank_account` is
 intentionally broad and has a high false-positive rate; pair it with
 `--disable bank_account` if account-like numbers are common in the document.
-**`person_name` and `address` use the unimplemented GLiNER detector**, so this
-profile is `partial`/`completed` in 0.1.0.
 
 ```powershell
 uv run bkr redact statement.pdf --profile financial --dpi 300
@@ -215,8 +206,8 @@ entities:
 
 ## Entity coverage matrix
 
-`on` means the profile enables the entity. `pending` means enabled but its
-detector is not implemented in 0.1.0.
+`on` means the profile enables the entity. All enabled entities have working
+detectors.
 
 | Entity | base | screenshot | browser-agent | documents | photo | financial | faces-only |
 |---|---|---|---|---|---|---|---|
@@ -236,15 +227,15 @@ detector is not implemented in 0.1.0.
 | crypto_wallet | off | off | off | on | off | on | off |
 | url_secret | on | on | on | on | off | on | off |
 | username | off | off | off | off | off | off | off |
-| person_name | off | off | off | pending | off | pending | off |
-| address | off | off | off | pending | off | pending | off |
+| person_name | off | off | off | on | off | on | off |
+| address | off | off | off | on | off | on | off |
 | date_of_birth | off | off | off | on | off | off | off |
 | passport | off | off | off | on (MRZ) | off | off | off |
 | driver_license | off | off | off | on | off | off | off |
 | national_id | off | off | off | on | off | off | off |
 | employee_id | off | off | off | off | off | off | off |
-| license_plate | off | off | off | off | pending | off | off |
-| signature | off | off | off | pending | off | off | off |
+| license_plate | off | off | off | off | on | off | off |
+| signature | off | off | off | on | off | off | off |
 | vin | off | off | off | on | off | off | off |
 | medical_record | off | off | off | off | off | off | off |
 

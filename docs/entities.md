@@ -26,7 +26,7 @@ more. `bkr entities` prints the same catalog at runtime.
 |---|---|---|---|---|
 | `face` | Identity | YuNet face | on | implemented |
 | `qr_code` | Machine-readable | OpenCV QR | on | implemented |
-| `barcode` | Machine-readable | 1D decoder | off | **planned** |
+| `barcode` | Machine-readable | zxing-cpp | off | implemented |
 | `email` | Contact | OCR + regex | on | implemented |
 | `phone` | Contact | OCR + regex | on | implemented |
 | `credit_card` | Financial | OCR + regex + Luhn | on | implemented |
@@ -47,8 +47,8 @@ more. `bkr entities` prints the same catalog at runtime.
 | `driver_license` | Government | OCR + regex | off | implemented, noisy |
 | `national_id` | Government | OCR + regex | off | implemented, noisy |
 | `employee_id` | Custom | OCR + regex | off | example, customize |
-| `license_plate` | Vehicle | YOLO ONNX | off | **planned** |
-| `signature` | Identity | Signature model | off | **planned** |
+| `license_plate` | Vehicle | YOLOv8 ONNX | off | implemented |
+| `signature` | Identity | YOLOS-tiny ONNX | off | implemented |
 | `vin` | Vehicle | OCR + regex | off | implemented |
 | `medical_record` | Medical | GLiNER | off | implemented |
 
@@ -108,15 +108,36 @@ At the default threshold, "Acme Corp" can still match. If your documents
 contain many organization names, raise the threshold or add a deny-list
 regex entity.
 
-### `signature` — planned
+### `signature` — implemented
 
-The profile entry exists with a default threshold of `0.40`, but no signature
-detector is implemented. Handwritten signatures are **not redacted** in 0.1.0.
-Enabling it has the same warning/`partial` effect as `person_name`.
+Detects handwritten signatures using a YOLOS-tiny ONNX model
+(`nuetzliches/yolos-tiny-signature-detection-onnx`, Apache-2.0), downloaded
+with `bkr models download --signature`. The model predicts signature regions
+directly from pixels.
 
-Signatures are visually variable and often overlap printed text, which is why
-this is a dedicated model rather than a regex or generic contour heuristic.
-Until it ships, pre-mask signature areas or review outputs manually.
+- Model: ONNX (`model.onnx`, ~26 MB), loaded via `onnxruntime`.
+- Default threshold: `0.40`.
+- Input resolution: 640×640 (letterbox resize preserves aspect ratio).
+- Latency: ~55 ms p50 / 85 ms p95 (CPU).
+
+**Known limitation**: The upstream model was trained without a proper "no object"
+class, so it predicts "signature" for all 100 queries even on blank images.
+Blinker applies heuristic filtering:
+
+- Minimum box area: 0.1% of image
+- Maximum box area: 50% of image
+- Aspect ratio: 0.1–10
+- Non-maximum suppression (IoU 0.45)
+
+This works well for clear signatures on documents but may miss faint signatures
+or produce false positives on complex backgrounds. For production use with
+specific document types, consider fine-tuning a custom YOLOv8 model.
+
+Example:
+```bash
+bkr models download --signature
+bkr redact document.pdf --profile documents-strict
+```
 
 ### `address` — implemented
 
@@ -303,18 +324,42 @@ the regression suite). Very small, blurry, mirrored, or stylized codes can still
 be missed. QR verification re-scans each redacted region and flags a surviving
 code as a leak.
 
-### `barcode` — planned
+### `barcode` — implemented
 
-The entity and profile field exist; the decoder is not implemented. Enabling it
-produces a warning and `partial` verification. The `[barcodes]` extra reserves
-`zxing-cpp` for the future detector. QR codes are covered today; 1D barcodes are
-not.
+Detects 1D and 2D barcodes using `zxing-cpp` (Apache-2.0), enabled via the
+`[barcodes]` extra (`uv sync --extra barcodes`). No model download required.
 
-### `license_plate` — planned
+- Formats: EAN-13, EAN-8, UPC-A, UPC-E, Code 128, Code 39, ITF, Codabar,
+  QR Code, Data Matrix, Aztec, PDF417.
+- Latency: ~20 ms p50 / 60 ms p95 (CPU).
+- Works on full-page scans; no tiling needed.
 
-The entity uses a planned YOLOv8 plate ONNX model with default threshold
-`0.45`. It is enabled in `photo-standard` but **not implemented**, so that
-profile reports `partial`/`completed`. No plates are redacted in 0.1.0.
+Example:
+```bash
+uv sync --extra barcodes
+bkr redact package.jpg --enable barcode
+```
+
+### `license_plate` — implemented
+
+Detects vehicle license plates using a YOLOv8 ONNX model. The model file
+(`license_plate_yolov8n.onnx`) must be placed in `~/.blinker-redact/models/`
+or the project's `models/` directory. Compatible with models from:
+
+- `hysts/license-plate-detection` (MIT, YOLOv5s)
+- `prabhuomkar/license-plate-detection-yolov8` (MIT, YOLOv8n)
+- Custom-trained YOLOv8 models exported to ONNX.
+
+- Default threshold: `0.45`.
+- Input resolution: 640×640.
+- Latency: ~35 ms p50 / 55 ms p95 (CPU).
+- Regional variants (EU, US, IN, CN) may require region-specific models.
+
+Example:
+```bash
+# Place your ONNX model at ~/.blinker-redact/models/license_plate_yolov8n.onnx
+bkr redact car.jpg --profile photo-standard
+```
 
 ## Planning your entity set
 
@@ -372,12 +417,12 @@ Text detection depends on OCR. Current limitations include:
   motion blur.
 - Rotated, curved, or perspective-distorted text outside what the OCR detector
   normalizes.
-- Handwriting, including signatures and handwritten names.
+- Handwriting, including handwritten names (signature detection works for
+  signature regions, not handwritten text).
 - Languages/scripts outside the installed OCR model's training; regexes are
   ASCII-oriented.
 - Text baked into images as graphics that OCR cannot segment.
-- Names, addresses, medical record numbers, plates, signatures, and 1D barcodes
-  until their planned detectors ship.
+- Medical record numbers in highly variable formats (GLiNER covers common cases).
 
 Use the [security model](security.md) and verification status when deciding
 whether an output is safe to share.
