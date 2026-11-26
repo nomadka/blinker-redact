@@ -11,15 +11,20 @@ import cv2
 import numpy as np
 
 from .config import ProfileConfig, finalize_profile
+from .detectors.barcode import BarcodeDetector
 from .detectors.base import ImageContext
 from .detectors.face import FaceDetector
 from .detectors.mrz import MtzDetector
 from .detectors.ocr import get_text_spans
 from .detectors.ocr import warmup as ocr_warmup
+from .detectors.plate import PlateDetector
+from .detectors.plate import warmup as plate_warmup
 from .detectors.qr import QrDetector
 from .detectors.regex import find_text_detections
 from .detectors.semantic import find_semantic_detections
 from .detectors.semantic import warmup as semantic_warmup
+from .detectors.signature import SignatureDetector
+from .detectors.signature import warmup as signature_warmup
 from .errors import DetectorUnavailable, InputError
 from .imaging import file_sha256, load_image, save_image
 from .manifest import build_manifest, write_manifest
@@ -35,9 +40,7 @@ from .usage import record_task
 from .verify import verify_redaction
 
 _UNIMPLEMENTED = {
-    "barcode": "barcode",
     "plate": "license plate",
-    "signature": "signature",
 }
 
 
@@ -494,6 +497,21 @@ class RedactionEngine:
             if key not in self._detectors:
                 self._detectors[key] = MtzDetector()
             return self._detectors[key]
+        if detector_name == "signature":
+            key = ("signature", threshold)
+            if key not in self._detectors:
+                self._detectors[key] = SignatureDetector(threshold=threshold)
+            return self._detectors[key]
+        if detector_name == "plate":
+            key = ("plate", threshold)
+            if key not in self._detectors:
+                self._detectors[key] = PlateDetector(threshold=threshold)
+            return self._detectors[key]
+        if detector_name == "barcode":
+            key = ("barcode", 0.0)
+            if key not in self._detectors:
+                self._detectors[key] = BarcodeDetector()
+            return self._detectors[key]
 
         label = _UNIMPLEMENTED.get(detector_name, detector_name)
         if detector_name not in self._warned_detectors:
@@ -513,6 +531,10 @@ class RedactionEngine:
             ocr_warmup()
         if any(cfg.enabled and cfg.detector == "gliner" for cfg in self.profile.entities.values()):
             semantic_warmup()
+        if any(cfg.enabled and cfg.detector == "signature" for cfg in self.profile.entities.values()):
+            signature_warmup()
+        if any(cfg.enabled and cfg.detector == "plate" for cfg in self.profile.entities.values()):
+            plate_warmup()
         blank = np.full((64, 64, 3), 255, dtype=np.uint8)
         from PIL import Image
 
@@ -525,7 +547,7 @@ class RedactionEngine:
             profile=self.profile,
         )
         for cfg in self.profile.enabled_entities().values():
-            if cfg.detector in {"face", "qr", "mrz"}:
+            if cfg.detector in {"face", "qr", "mrz", "signature", "plate", "barcode"}:
                 detector = self._detector_for(cfg.detector, cfg.threshold, ctx)
                 if detector is not None:
                     detector.detect(ctx)  # type: ignore[attr-defined]

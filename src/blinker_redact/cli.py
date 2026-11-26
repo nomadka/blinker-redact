@@ -358,12 +358,19 @@ SEMANTIC_FILES = (
     "onnx/model_quint8.onnx",
 )
 
+SIGNATURE_MODEL_DIR = "yolos-tiny-signature-detection-onnx"
+SIGNATURE_HF_REPO = "nuetzliches/yolos-tiny-signature-detection-onnx"
+SIGNATURE_FILES = ("model.onnx",)
+
 
 @models_app.command("download")
 def models_download(
     force: bool = typer.Option(False, "--force", help="Download again if present."),
     semantic: bool = typer.Option(
         False, "--semantic", help="Also download GLiNER PII model (~51 MB)."
+    ),
+    signature: bool = typer.Option(
+        False, "--signature", help="Also download YOLOS-tiny signature model (~26 MB)."
     ),
 ) -> None:
     """Download model weights. By default fetches the YuNet face detector (~232 KB)."""
@@ -397,6 +404,10 @@ def models_download(
     if semantic:
         _download_semantic_model(target_dir, force)
 
+    # Signature model
+    if signature:
+        _download_signature_model(target_dir, force)
+
 
 def _download_semantic_model(target_dir: Path, force: bool) -> None:
     from huggingface_hub import snapshot_download
@@ -420,6 +431,34 @@ def _download_semantic_model(target_dir: Path, force: bool) -> None:
 
     # Verify all files
     missing = [f for f in SEMANTIC_FILES if not (target / f).is_file()]
+    if missing:
+        console.print(f"[yellow]Warning: missing files: {missing}[/]")
+    else:
+        console.print("All files downloaded successfully.")
+
+
+def _download_signature_model(target_dir: Path, force: bool) -> None:
+    from huggingface_hub import snapshot_download
+
+    target = target_dir / SIGNATURE_MODEL_DIR
+    if target.is_dir() and not force:
+        console.print(f"Already present: [cyan]{target}[/]")
+        return
+
+    console.print(f"Downloading YOLOS-tiny signature model -> [cyan]{target}[/]")
+    try:
+        snapshot_download(
+            repo_id=SIGNATURE_HF_REPO,
+            local_dir=str(target),
+            allow_patterns=list(SIGNATURE_FILES),
+            local_dir_use_symlinks=False,
+        )
+    except Exception as exc:  # noqa: BLE001
+        _handle_error(f"Could not download {SIGNATURE_HF_REPO}: {exc}")
+        return
+
+    # Verify
+    missing = [f for f in SIGNATURE_FILES if not (target / f).is_file()]
     if missing:
         console.print(f"[yellow]Warning: missing files: {missing}[/]")
     else:
