@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import io
 from datetime import UTC, datetime
 from pathlib import Path
 from time import perf_counter
@@ -9,6 +11,7 @@ from uuid import uuid4
 
 import cv2
 import numpy as np
+from PIL import Image
 
 from .config import ProfileConfig, finalize_profile
 from .detectors.barcode import BarcodeDetector
@@ -32,6 +35,7 @@ from .manifest import build_manifest, write_manifest
 from .redaction import apply_redactions
 from .types import (
     Detection,
+    DOMTree,
     TaskResult,
     TaskStatus,
     UsageSummary,
@@ -201,6 +205,234 @@ class RedactionEngine:
             capture_text=capture_text,
             manifest=manifest,
         )
+
+        return self._finalize(
+            result,
+            input_path=input_path,
+            output_path=output_path,
+            input_sha=input_sha,
+            output_sha=output_sha,
+            capture_text=capture_text,
+            manifest=manifest,
+        )
+
+    # ----------------------------------------------------------------- DOM-only redact (fast path for browser agents)
+    def dom_redact(
+        self,
+        image_bytes: bytes,
+        dom_tree: DOMTree,
+        *,
+        capture_text: bool = False,
+        verify: bool | None = None,
+    ) -> TaskResult:
+        """Fast DOM-only redaction for browser agents.
+        
+        Uses DOM text nodes directly (no OCR) for maximum speed and accuracy.
+        Only processes text entities enabled in the profile.
+        """
+        import cv2
+        import numpy as np
+        from PIL import Image
+
+        started = perf_counter()
+        timings: dict[str, float] = {}
+
+        # Load image from bytes
+        nparr = np.frombuffer(image_bytes, np.uint8)
+        bgr = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+        if bgr is None:
+            raise InputError("Invalid image bytes")
+        height, width = bgr.shape[:2]
+        image = Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
+        input_sha = hashlib.sha256(image_bytes).hexdigest()
+
+        # Create context with DOM tree
+        ctx = ImageContext(
+            image=image,
+            bgr=bgr,
+            width=width,
+            height=height,
+            profile=self.profile,
+            capture_text=capture_text,
+            dom_tree=dom_tree,
+        )
+        ctx.document_result = DocumentResult(
+            document_type="dom_page",
+            confidence=1.0,
+            bbox=None,
+            regions=[],  # No regions needed for DOM-only
+            guide_mrz=False,
+            guide_signature=False,
+            guide_face=False,
+        )
+
+        # Run DOM-only detection
+        detect_start = perf_counter()
+        detections = self._detect_dom_only(ctx)
+        timings["detect_ms"] = _ms(detect_start)
+        timings["detect_total_ms"] = timings["detect_ms"]
+
+        # Apply redactions
+        redact_start = perf_counter()
+        redacted = apply_redactions(image, detections, self.profile)
+        timings["redact_ms"] = _ms(redact_start)
+
+        # Save
+        save_start = perf_counter()
+        output_bytes = _image_to_bytes(redacted, self.profile.output)
+        timings["save_ms"] = _ms(save_start)
+        output_sha = hashlib.sha256(output_bytes).hexdigest()
+
+        # Verify (fast - only re-check redacted regions)
+        should_verify = self.profile.verification.enabled
+        verification = VerificationResult(enabled=False, status="skipped")
+        if should_verify:
+            verify_start = perf_counter()
+            redacted_bgr = cv2.cvtColor(np.asarray(redacted), cv2.COLOR_RGB2BGR)
+            verification, verify_warnings = verify_redaction(
+                np.ascontiguousarray(redacted_bgr),
+                width,
+                height,
+                self.profile,
+                captured_text=capture_text,
+                detections=detections,
+            )
+            timings["verify_ms"] = _ms(verify_start)
+
+        if verification.status == "verified" and (
+            self._has_unimplemented_enabled() or ctx.degraded
+        ):
+            verification.status = "partial"
+
+        timings["total_ms"] = _ms(started)
+
+        if verification.status == "leak_detected":
+            status = TaskStatus.LEAK_DETECTED
+        elif verification.status == "verified":
+            status = TaskStatus.VERIFIED
+        else:
+            status = TaskStatus.COMPLETED
+
+        result = TaskResult(
+            task_id=_task_id(),
+            status=status,
+            profile=self.profile.name,
+            input_path="<dom_redact>",
+            output_path="<dom_redact>",
+            width=width,
+            height=height,
+            detections=detections,
+            verification=verification,
+            usage=UsageSummary(compute_ms=timings["total_ms"]),
+            timings_ms=timings,
+            warnings=_dedupe(ctx.warnings),
+        )
+
+        return self._finalize(
+            result,
+            input_path=Path("<dom_redact>"),
+            output_path=Path("<dom_redact>"),
+            input_sha=input_sha,
+            output_sha=output_sha,
+            capture_text=False,
+            manifest=False,
+        )
+
+    # ----------------------------------------------------------------- content classification
+    def _page_contains_embedded_content(self, dom_tree: DOMTree) -> bool:
+        """Check if page contains embedded content requiring hybrid path."""
+        return any([
+            dom_tree.image_elements,
+            dom_tree.canvas_elements,
+            dom_tree.iframe_elements,
+            dom_tree.video_elements,
+        ])
+
+    # ----------------------------------------------------------------- DOM-only detection
+    def _detect_dom_only(self, ctx: ImageContext) -> list[Detection]:
+        """Run DOM-only detection (regex/GLiNER on DOM text nodes)."""
+        detections: list[Detection] = []
+        
+        if not ctx.dom_tree:
+            ctx.warnings.append("DOM tree not provided for DOM-only redaction")
+            return detections
+        
+        # Collect all DOM text nodes
+        text_nodes = ctx.dom_tree.text_nodes
+        if not text_nodes:
+            return detections
+        
+        # Convert DOM elements to TextSpan for existing detection logic
+        from .types import TextSpan
+        ocr_spans = []
+        for elem in text_nodes:
+            if elem.text.strip():
+                ocr_spans.append(TextSpan(
+                    text=elem.text,
+                    box=elem.box,
+                    confidence=0.99  # DOM text is ground truth
+                ))
+        
+        # Run regex-based detection on DOM text
+        text_entities = {
+            name: cfg for name, cfg in self.profile.enabled_entities().items() 
+            if cfg.detector == "ocr_regex"
+        }
+        if text_entities and ocr_spans:
+            detections.extend(find_text_detections(
+                ocr_spans,
+                self.profile,
+                capture_text=False,
+                entity_names=set(text_entities),
+            ))
+        
+        # Run GLiNER-based detection on DOM text
+        semantic_entities = {
+            name: cfg for name, cfg in self.profile.enabled_entities().items() 
+            if cfg.detector == "gliner"
+        }
+        if semantic_entities and ocr_spans:
+            try:
+                detections.extend(find_semantic_detections(
+                    ocr_spans,
+                    self.profile,
+                    capture_text=False,
+                    entity_names=set(semantic_entities),
+                ))
+            except DetectorUnavailable as exc:
+                ctx.degraded.add("gliner")
+                ctx.warnings.append(str(exc))
+        
+        return detections
+
+    # ----------------------------------------------------------------- hybrid redact (for pages with embedded content)
+    def hybrid_redact(
+        self,
+        image_bytes: bytes,
+        dom_tree: DOMTree,
+        *,
+        capture_text: bool = False,
+        verify: bool | None = None,
+        manifest: bool | None = None,
+    ) -> TaskResult:
+        """Hybrid redaction: DOM text + OCR on embedded content."""
+        # This is the existing hybrid_redact logic from before
+        # For now, delegate to the regular redact with image bytes
+        # In practice, this would use the hybrid logic
+        import tempfile
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp:
+            tmp.write(image_bytes)
+            tmp_path = Path(tmp.name)
+        try:
+            output_path = tmp_path.with_name(tmp_path.stem + ".redacted.png")
+            result = self.redact(tmp_path, output_path, capture_text=capture_text, verify=verify, manifest=manifest)
+            result.output_path = "<hybrid_redact>"
+            return result
+        finally:
+            if tmp_path.exists():
+                tmp_path.unlink()
+            if output_path.exists():
+                output_path.unlink()
 
     # ----------------------------------------------------------------- redact PDF
     def redact_pdf(
@@ -567,6 +799,19 @@ class RedactionEngine:
                 detector = self._detector_for(cfg.detector, cfg.threshold, ctx)
                 if detector is not None:
                     detector.detect(ctx)  # type: ignore[attr-defined]
+
+
+def _image_to_bytes(image: Image.Image, output_config) -> bytes:
+    """Convert PIL Image to bytes with configured quality."""
+    buf = io.BytesIO()
+    fmt = image.format or "PNG"
+    if fmt.upper() == "JPEG":
+        image.save(buf, format="JPEG", quality=output_config.jpeg_quality)
+    elif fmt.upper() == "WEBP":
+        image.save(buf, format="WEBP", quality=output_config.webp_quality)
+    else:
+        image.save(buf, format="PNG")
+    return buf.getvalue()
 
 
 def _ms(started: float) -> float:

@@ -187,3 +187,26 @@ class TaskResult(BaseModel):
     usage: UsageSummary = Field(default_factory=UsageSummary)
     timings_ms: dict[str, float] = Field(default_factory=dict)
     warnings: list[str] = Field(default_factory=list)
+
+
+@dataclass(slots=True)
+class DOMElement:
+    """A single DOM element with text and bounding box."""
+    text: str
+    box: Box
+    tag: str
+    attributes: dict[str, str] = Field(default_factory=dict)
+    element_type: str | None = None  # "text", "image", "canvas", "iframe", "video", "input"
+
+
+@dataclass(slots=True)
+class DOMTree:
+    """Complete DOM tree extracted from a page."""
+    text_nodes: list[DOMElement] = Field(default_factory=list)
+    image_elements: list[DOMElement] = Field(default_factory=list)
+    canvas_elements: list[DOMElement] = Field(default_factory=list)
+    iframe_elements: list[DOMElement] = Field(default_factory=list)
+    video_elements: list[DOMElement] = Field(default_factory=list)
+    viewport_width: int = 0
+    viewport_height: int = 0
+    device_pixel_ratio: float = 1.0

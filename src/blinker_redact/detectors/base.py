@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 
 from ..config import ProfileConfig
-from ..types import Detection, TextSpan
+from ..types import Detection, DOMTree, TextSpan
 from .document_types import DocumentResult
 
 
@@ -28,6 +28,8 @@ class ImageContext:
     degraded: set[str] = field(default_factory=set)
     # Document detection result for guiding other detectors
     document_result: DocumentResult | None = None
+    # DOM tree for DOM-only/hybrid redaction (browser agents)
+    dom_tree: DOMTree | None = None
 
 
 class Detector(Protocol):
