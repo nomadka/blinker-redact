@@ -34,7 +34,9 @@ from .imaging import file_sha256, load_image, save_image
 from .manifest import build_manifest, write_manifest
 from .redaction import apply_redactions
 from .types import (
+    Box,
     Detection,
+    DOMElement,
     DOMTree,
     TaskResult,
     TaskStatus,
@@ -405,7 +407,160 @@ class RedactionEngine:
         
         return detections
 
-    # ----------------------------------------------------------------- hybrid redact (for pages with embedded content)
+    # ----------------------------------------------------------------- hybrid detection (DOM + OCR on embedded content)
+    def _detect_hybrid(self, ctx: ImageContext) -> list[Detection]:
+        """Run hybrid detection: DOM text + OCR on embedded content."""
+        detections: list[Detection] = []
+        
+        if not ctx.dom_tree:
+            ctx.warnings.append("DOM tree not provided for hybrid redaction")
+            return detections
+        
+        # 1. DOM text detection (same as DOM-only)
+        dom_detections = self._detect_dom_only(ctx)
+        detections.extend(dom_detections)
+        
+        # 2. OCR on embedded content (images, canvas, iframe, video)
+        embedded_detections = self._detect_on_embedded_content(ctx)
+        detections.extend(embedded_detections)
+        
+        return detections
+
+    def _detect_on_embedded_content(self, ctx: ImageContext) -> list[Detection]:
+        """Run OCR and face detection on embedded content regions."""
+        detections: list[Detection] = []
+        
+        if not ctx.dom_tree:
+            return detections
+        
+        enabled = self.profile.enabled_entities()
+        text_entities = {
+            name: cfg for name, cfg in enabled.items() 
+            if cfg.detector == "ocr_regex"
+        }
+        semantic_entities = {
+            name: cfg for name, cfg in enabled.items() 
+            if cfg.detector == "gliner"
+        }
+        face_entities = {
+            name: cfg for name, cfg in enabled.items() 
+            if cfg.detector == "face"
+        }
+        
+        # Process image elements (<img>, <video> with poster)
+        for img_elem in ctx.dom_tree.image_elements:
+            detections.extend(self._detect_on_image_region(ctx, img_elem, text_entities, semantic_entities, face_entities))
+        
+        # Process canvas elements (<canvas> - PDF.js, shared screen, etc.)
+        for canvas_elem in ctx.dom_tree.canvas_elements:
+            detections.extend(self._detect_on_image_region(ctx, canvas_elem, text_entities, semantic_entities, face_entities))
+        
+        # Process iframe elements (may contain documents)
+        for iframe_elem in ctx.dom_tree.iframe_elements:
+            detections.extend(self._detect_on_image_region(ctx, iframe_elem, text_entities, semantic_entities, face_entities))
+        
+        # Process video elements (extract keyframes for face detection)
+        for video_elem in ctx.dom_tree.video_elements:
+            detections.extend(self._detect_on_video_region(ctx, video_elem, face_entities))
+        
+        return detections
+
+    def _detect_on_image_region(
+        self, 
+        ctx: ImageContext, 
+        elem: DOMElement,
+        text_entities: dict,
+        semantic_entities: dict,
+        face_entities: dict
+    ) -> list[Detection]:
+        """Run OCR/face detection on a specific image region."""
+        detections: list[Detection] = []
+        
+        # Crop the image region
+        x1, y1, x2, y2 = elem.box.to_pixels(ctx.width, ctx.height)
+        if x2 <= x1 or y2 <= y1:
+            return detections
+        
+        crop = ctx.bgr[y1:y2, x1:x2]
+        if crop.size == 0:
+            return detections
+        
+        crop_height, crop_width = crop.shape[:2]
+        
+        # OCR on the cropped region
+        if (text_entities or semantic_entities) and crop.size > 0:
+            try:
+                from .detectors.ocr import get_text_spans
+                crop_spans = get_text_spans(crop, crop_width, crop_height)
+                
+                # Convert crop spans to original image coordinates
+                for span in crop_spans:
+                    span.box = Box(
+                        x=span.box.x * (elem.box.w) + elem.box.x,
+                        y=span.box.y * (elem.box.h) + elem.box.y,
+                        w=span.box.w * elem.box.w,
+                        h=span.box.h * elem.box.h,
+                    )
+                
+                if text_entities:
+                    detections.extend(find_text_detections(
+                        crop_spans,
+                        self.profile,
+                        capture_text=False,
+                        entity_names=set(text_entities),
+                    ))
+                
+                if semantic_entities:
+                    try:
+                        detections.extend(find_semantic_detections(
+                            crop_spans,
+                            self.profile,
+                            capture_text=False,
+                            entity_names=set(semantic_entities),
+                        ))
+                    except DetectorUnavailable as exc:
+                        ctx.degraded.add("gliner")
+                        ctx.warnings.append(str(exc))
+            except DetectorUnavailable as exc:
+                ctx.degraded.add("ocr")
+                ctx.warnings.append(f"OCR on embedded image failed: {exc}")
+            except Exception as exc:
+                ctx.warnings.append(f"OCR on embedded image failed: {exc}")
+        
+        # Face detection on the region
+        if face_entities and crop.size > 0:
+            try:
+                from .detectors.face import FaceDetector
+                face_detector = FaceDetector(threshold=0.4)
+                face_ctx = ImageContext(
+                    image=Image.fromarray(cv2.cvtColor(crop, cv2.COLOR_BGR2RGB)),
+                    bgr=crop,
+                    width=crop.shape[1],
+                    height=crop.shape[0],
+                    profile=self.profile,
+                )
+                face_dets = face_detector.detect(face_ctx)
+                for fd in face_dets:
+                    # Convert crop coordinates to original image coordinates
+                    fd.box = Box(
+                        x=fd.box.x * elem.box.w + elem.box.x,
+                        y=fd.box.y * elem.box.h + elem.box.y,
+                        w=fd.box.w * elem.box.w,
+                        h=fd.box.h * elem.box.h,
+                    )
+                    fd.entity = "face"
+                    fd.source = "yunet:embedded"
+                    detections.append(fd)
+            except Exception as exc:
+                ctx.warnings.append(f"Face detection on embedded image failed: {exc}")
+        
+        return detections
+
+    def _detect_on_video_region(self, ctx: ImageContext, elem: DOMElement, face_entities: dict) -> list[Detection]:
+        """Extract keyframes from video and run face detection."""
+        # For now, treat video similar to image (use poster frame or first frame)
+        # In practice, would extract keyframes from video
+        return self._detect_on_image_region(ctx, elem, {}, {}, face_entities)
     def hybrid_redact(
         self,
         image_bytes: bytes,
@@ -413,26 +568,115 @@ class RedactionEngine:
         *,
         capture_text: bool = False,
         verify: bool | None = None,
-        manifest: bool | None = None,
     ) -> TaskResult:
-        """Hybrid redaction: DOM text + OCR on embedded content."""
-        # This is the existing hybrid_redact logic from before
-        # For now, delegate to the regular redact with image bytes
-        # In practice, this would use the hybrid logic
-        import tempfile
-        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp:
-            tmp.write(image_bytes)
-            tmp_path = Path(tmp.name)
-        try:
-            output_path = tmp_path.with_name(tmp_path.stem + ".redacted.png")
-            result = self.redact(tmp_path, output_path, capture_text=capture_text, verify=verify, manifest=manifest)
-            result.output_path = "<hybrid_redact>"
-            return result
-        finally:
-            if tmp_path.exists():
-                tmp_path.unlink()
-            if output_path.exists():
-                output_path.unlink()
+        """Hybrid redaction: DOM text + OCR on embedded content (images, canvas, iframe, video)."""
+        import cv2
+        import numpy as np
+        from PIL import Image
+
+        started = perf_counter()
+        timings: dict[str, float] = {}
+
+        # Load image
+        nparr = np.frombuffer(image_bytes, np.uint8)
+        bgr = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+        if bgr is None:
+            raise InputError("Invalid image bytes")
+        height, width = bgr.shape[:2]
+        Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
+        input_sha = hashlib.sha256(image_bytes).hexdigest()
+
+        # Create context with DOM tree
+        ctx = ImageContext(
+            image=Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)),
+            bgr=bgr,
+            width=width,
+            height=height,
+            profile=self.profile,
+            capture_text=capture_text,
+            dom_tree=dom_tree,
+        )
+        ctx.document_result = DocumentResult(
+            document_type="hybrid_page",
+            confidence=1.0,
+            bbox=None,
+            regions=[],
+            guide_mrz=False,
+            guide_signature=False,
+            guide_face=False,
+        )
+
+        # Run hybrid detection
+        detect_start = perf_counter()
+        detections = self._detect_hybrid(ctx)
+        timings["detect_ms"] = _ms(detect_start)
+        timings["detect_total_ms"] = timings["detect_ms"]
+
+        # Apply redactions
+        redact_start = perf_counter()
+        apply_redactions(Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)), detections, self.profile)
+        timings["redact_ms"] = _ms(redact_start)
+
+        # Save
+        save_start = perf_counter()
+        output_bytes = _image_to_bytes(Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)), self.profile.output)
+        timings["save_ms"] = _ms(save_start)
+        output_sha = hashlib.sha256(output_bytes).hexdigest()
+
+        # Verify
+        should_verify = self.profile.verification.enabled
+        verification = VerificationResult(enabled=False, status="skipped")
+        if should_verify:
+            verify_start = perf_counter()
+            redacted_bgr = cv2.cvtColor(np.asarray(Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))), cv2.COLOR_RGB2BGR)
+            verification, verify_warnings = verify_redaction(
+                np.ascontiguousarray(redacted_bgr),
+                width,
+                height,
+                self.profile,
+                captured_text=False,
+                detections=detections,
+            )
+            timings["verify_ms"] = _ms(verify_start)
+
+        if verification.status == "verified" and (
+            self._has_unimplemented_enabled() or ctx.degraded
+        ):
+            verification.status = "partial"
+
+        timings["total_ms"] = _ms(started)
+
+        if verification.status == "leak_detected":
+            status = TaskStatus.LEAK_DETECTED
+        elif verification.status == "verified":
+            status = TaskStatus.VERIFIED
+        else:
+            status = TaskStatus.COMPLETED
+
+        result = TaskResult(
+            task_id=_task_id(),
+            status=status,
+            profile=self.profile.name,
+            input_path="<hybrid_redact>",
+            output_path="<hybrid_redact>",
+            width=width,
+            height=height,
+            detections=detections,
+            verification=verification,
+            usage=UsageSummary(compute_ms=timings["total_ms"]),
+            timings_ms=timings,
+            warnings=_dedupe(ctx.warnings),
+        )
+
+        return self._finalize(
+            result,
+            input_path=Path("<hybrid_redact>"),
+            output_path=Path("<hybrid_redact>"),
+            input_sha=input_sha,
+            output_sha=output_sha,
+            capture_text=False,
+            manifest=False,
+        )
 
     # ----------------------------------------------------------------- redact PDF
     def redact_pdf(

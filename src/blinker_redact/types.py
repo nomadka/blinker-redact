@@ -202,11 +202,23 @@ class DOMElement:
 @dataclass(slots=True)
 class DOMTree:
     """Complete DOM tree extracted from a page."""
-    text_nodes: list[DOMElement] = Field(default_factory=list)
-    image_elements: list[DOMElement] = Field(default_factory=list)
-    canvas_elements: list[DOMElement] = Field(default_factory=list)
-    iframe_elements: list[DOMElement] = Field(default_factory=list)
-    video_elements: list[DOMElement] = Field(default_factory=list)
+    text_nodes: list[DOMElement] = None
+    image_elements: list[DOMElement] = None
+    canvas_elements: list[DOMElement] = None
+    iframe_elements: list[DOMElement] = None
+    video_elements: list[DOMElement] = None
     viewport_width: int = 0
     viewport_height: int = 0
     device_pixel_ratio: float = 1.0
+    
+    def __post_init__(self):
+        if self.text_nodes is None:
+            self.text_nodes = []
+        if self.image_elements is None:
+            self.image_elements = []
+        if self.canvas_elements is None:
+            self.canvas_elements = []
+        if self.iframe_elements is None:
+            self.iframe_elements = []
+        if self.video_elements is None:
+            self.video_elements = []
