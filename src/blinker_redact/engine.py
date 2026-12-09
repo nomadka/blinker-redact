@@ -352,22 +352,27 @@ class RedactionEngine:
 
     # ----------------------------------------------------------------- DOM-only detection
     def _detect_dom_only(self, ctx: ImageContext) -> list[Detection]:
-        """Run DOM-only detection (regex/GLiNER on DOM text nodes)."""
+        """Run DOM-only detection (regex/GLiNER on DOM text nodes and form elements)."""
         detections: list[Detection] = []
         
         if not ctx.dom_tree:
             ctx.warnings.append("DOM tree not provided for DOM-only redaction")
             return detections
         
-        # Collect all DOM text nodes
-        text_nodes = ctx.dom_tree.text_nodes
-        if not text_nodes:
+        # Collect all DOM text nodes and form elements
+        all_elements = []
+        if ctx.dom_tree.text_nodes:
+            all_elements.extend(ctx.dom_tree.text_nodes)
+        if ctx.dom_tree.form_elements:
+            all_elements.extend(ctx.dom_tree.form_elements)
+        
+        if not all_elements:
             return detections
         
         # Convert DOM elements to TextSpan for existing detection logic
         from .types import TextSpan
         ocr_spans = []
-        for elem in text_nodes:
+        for elem in all_elements:
             if elem.text.strip():
                 ocr_spans.append(TextSpan(
                     text=elem.text,

@@ -23,71 +23,173 @@ if TYPE_CHECKING:
 # JavaScript to extract DOM tree from a page
 EXTRACT_DOM_TREE_JS = r"""
 () => {
-    const walker = document.createTreeWalker(
-        document.body,
-        NodeFilter.SHOW_TEXT,
-        null,
-        false
-    );
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
 
-    const nodes = [];
-    let node;
-    while (node = walker.nextNode()) {
-        const parent = node.parentElement;
-        if (!parent) continue;
-        
-        const rect = parent.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) continue;
-        
-        const text = node.textContent.trim();
-        if (!text) continue;
-        
-        // Get element attributes
-        const attrs = {};
-        for (const attr of parent.attributes) {
-            attrs[attr.name] = attr.value;
-        }
-        
-        nodes.push({
-            text: text,
-            bbox: {
-                x: rect.x,
-                y: rect.y,
-                w: rect.width,
-                h: rect.height
-            },
-            tag: parent.tagName.toLowerCase(),
-            attributes: attrs
-        });
+    function clampRect(rect) {
+        if (rect.width <= 0 || rect.height <= 0) return null;
+        const x = Math.max(0, Math.min(rect.x, viewportWidth));
+        const y = Math.max(0, Math.min(rect.y, viewportHeight));
+        const w = Math.min(rect.width, viewportWidth - x);
+        const h = Math.min(rect.height, viewportHeight - y);
+        if (w <= 0 || h <= 0) return null;
+        return {x: x / viewportWidth, y: y / viewportHeight, w: w / viewportWidth, h: h / viewportHeight};
     }
 
-    // Also collect image/video/canvas/iframe elements
-    const mediaElements = [];
-    const mediaSelectors = 'img, video, canvas, iframe, video';
-    for (const el of document.querySelectorAll(mediaSelectors)) {
-        const rect = el.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) continue;
-        
+    function getAttributes(el) {
         const attrs = {};
         for (const attr of el.attributes) {
             attrs[attr.name] = attr.value;
         }
-        
-        mediaElements.push({
-            text: '',
-            bbox: {
-                x: rect.x,
-                y: rect.y,
-                w: rect.width,
-                h: rect.height
-            },
-            tag: el.tagName.toLowerCase(),
-            attributes: attrs
-        });
+        return attrs;
     }
+
+    function getFormValue(el) {
+        if (el.tagName.toLowerCase() === 'select') {
+            const selected = el.options[el.selectedIndex];
+            return selected ? selected.text : '';
+        }
+        return el.value || '';
+    }
+
+    function processTextNodes(root) {
+        const nodes = [];
+        const walker = document.createTreeWalker(
+            root,
+            NodeFilter.SHOW_TEXT,
+            null,
+            false
+        );
+        let node;
+        while (node = walker.nextNode()) {
+            const parent = node.parentElement;
+            if (!parent) continue;
+            
+            const rect = parent.getBoundingClientRect();
+            const bbox = clampRect(rect);
+            if (!bbox) continue;
+            
+            const text = node.textContent.trim();
+            if (!text) continue;
+            
+            const attrs = {};
+            for (const attr of parent.attributes) {
+                attrs[attr.name] = attr.value;
+            }
+            
+            nodes.push({
+                text: node.textContent.trim(),
+                bbox: bbox,
+                tag: parent.tagName.toLowerCase(),
+                attributes: attrs
+            });
+        }
+        return nodes;
+    }
+
+    function processFormElements(root) {
+        const formElements = [];
+        const formSelectors = 'input, textarea, select';
+        for (const el of root.querySelectorAll('input, textarea, select')) {
+            const rect = el.getBoundingClientRect();
+            const bbox = clampRect(rect);
+            if (!bbox) continue;
+            
+            let value = '';
+            if (el.tagName.toLowerCase() === 'select') {
+                const selected = el.options[el.selectedIndex];
+                value = selected ? selected.text : '';
+            } else {
+                value = el.value || '';
+            }
+            
+            if (!value.trim()) continue;
+            
+            const attrs = {};
+            for (const attr of el.attributes) {
+                attrs[attr.name] = attr.value;
+            }
+            
+            formElements.push({
+                text: value,
+                bbox: bbox,
+                tag: el.tagName.toLowerCase(),
+                attributes: attrs,
+                inputType: el.type || (el.tagName.toLowerCase() === 'select' ? 'select' : null)
+            });
+        }
+        return formElements;
+    }
+
+    function traverseShadowDOM(root) {
+        const nodes = [];
+        const formElements = [];
+        
+        // Process light DOM
+        nodes.push(...processTextNodes(root));
+        formElements.push(...processFormElements(root));
+        
+        // Recursively process shadow DOMs
+        for (const el of root.querySelectorAll('*')) {
+            if (el.shadowRoot) {
+                const shadowResult = traverseShadowDOM(el.shadowRoot);
+                nodes.push(...shadowResult.nodes);
+                formElements.push(...shadowResult.formElements);
+            }
+        }
+        
+        return {nodes, formElements};
+    }
+
+    function collectMediaElements(root) {
+        for (const el of root.querySelectorAll('img, video, canvas, iframe')) {
+            const rect = el.getBoundingClientRect();
+            if (rect.width <= 0 || rect.height <= 0) continue;
+            
+            const viewportWidth = window.innerWidth;
+            const viewportHeight = window.innerHeight;
+            const x = Math.max(0, Math.min(rect.x, viewportWidth));
+            const y = Math.max(0, Math.min(rect.y, viewportHeight));
+            const w = Math.min(rect.width, viewportWidth - x);
+            const h = Math.min(rect.height, viewportHeight - y);
+            if (w <= 0 || h <= 0) continue;
+            
+            const attrs = {};
+            for (const attr of el.attributes) {
+                attrs[attr.name] = attr.value;
+            }
+            
+            mediaElements.push({
+                text: '',
+                bbox: {
+                    x: x / viewportWidth,
+                    y: y / viewportHeight,
+                    w: w / viewportWidth,
+                    h: h / viewportHeight
+                },
+                tag: el.tagName.toLowerCase(),
+                attributes: attrs
+            });
+        }
+        
+        // Recurse into shadow DOMs
+        for (const el of root.querySelectorAll('*')) {
+            if (el.shadowRoot) {
+                collectMediaElements(el.shadowRoot);
+            }
+        }
+    }
+    
+    // Start traversal from document.body
+    const {nodes, formElements} = traverseShadowDOM(document.body);
+
+    // Also collect image/video/canvas/iframe elements from all roots
+    const mediaElements = [];
+    collectMediaElements(document.body);
 
     return {
         textNodes: nodes,
+        formElements: formElements,
         imageElements: mediaElements.filter(e => e.tag === 'img'),
         videoElements: mediaElements.filter(e => e.tag === 'video'),
         canvasElements: mediaElements.filter(e => e.tag === 'canvas'),

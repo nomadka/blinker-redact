@@ -82,3 +82,8 @@ python_version = "3.12"
 packages = ["blinker_redact"]
 ignore_missing_imports = true
 warn_unused_ignores = true
+
+[dependency-groups]
+dev = [
+    "pytest-asyncio>=1.5.0",
+]

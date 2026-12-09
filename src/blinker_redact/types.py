@@ -203,6 +203,7 @@ class DOMElement:
 class DOMTree:
     """Complete DOM tree extracted from a page."""
     text_nodes: list[DOMElement] = None
+    form_elements: list[DOMElement] = None
     image_elements: list[DOMElement] = None
     canvas_elements: list[DOMElement] = None
     iframe_elements: list[DOMElement] = None
@@ -214,6 +215,8 @@ class DOMTree:
     def __post_init__(self):
         if self.text_nodes is None:
             self.text_nodes = []
+        if self.form_elements is None:
+            self.form_elements = []
         if self.image_elements is None:
             self.image_elements = []
         if self.canvas_elements is None:
