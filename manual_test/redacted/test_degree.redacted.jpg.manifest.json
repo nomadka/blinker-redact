@@ -1,0 +1,592 @@
+{
+  "schema_version": 1,
+  "task_id": "tsk_20261126T222531_216b010a",
+  "generated_at": "2026-11-26T22:25:31+00:00",
+  "status": "leak_detected",
+  "profile": {
+    "version": 1,
+    "name": "documents-strict",
+    "extends": null,
+    "description": "Scanned documents and ID cards. Enables all text PII and document entities.",
+    "entities": {
+      "face": {
+        "enabled": true,
+        "detector": "face",
+        "action": "fill",
+        "threshold": 0.7,
+        "pattern": null,
+        "patterns": [],
+        "labels": [],
+        "description": "Human faces and avatars.",
+        "options": {}
+      },
+      "qr_code": {
+        "enabled": true,
+        "detector": "qr",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": null,
+        "patterns": [],
+        "labels": [],
+        "description": "QR codes (can encode vCards, URLs, payment data).",
+        "options": {}
+      },
+      "barcode": {
+        "enabled": false,
+        "detector": "barcode",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": null,
+        "patterns": [],
+        "labels": [],
+        "description": "1D barcodes (requires the barcodes extra).",
+        "options": {}
+      },
+      "email": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "email",
+        "patterns": [],
+        "labels": [],
+        "description": "Email addresses.",
+        "options": {}
+      },
+      "phone": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "phone",
+        "patterns": [],
+        "labels": [],
+        "description": "Phone numbers.",
+        "options": {}
+      },
+      "credit_card": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "credit_card",
+        "patterns": [],
+        "labels": [],
+        "description": "Payment card numbers (Luhn-validated).",
+        "options": {}
+      },
+      "ssn": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "ssn",
+        "patterns": [],
+        "labels": [],
+        "description": "US Social Security numbers.",
+        "options": {}
+      },
+      "iban": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "iban",
+        "patterns": [],
+        "labels": [],
+        "description": "IBAN bank account numbers.",
+        "options": {}
+      },
+      "bank_account": {
+        "enabled": false,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "bank_account",
+        "patterns": [],
+        "labels": [],
+        "description": "Generic bank account numbers (high false-positive risk).",
+        "options": {}
+      },
+      "ip_address": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "ip_address",
+        "patterns": [],
+        "labels": [],
+        "description": "IPv4 and IPv6 addresses.",
+        "options": {}
+      },
+      "mac_address": {
+        "enabled": false,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "mac_address",
+        "patterns": [],
+        "labels": [],
+        "description": "MAC addresses.",
+        "options": {}
+      },
+      "jwt": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "jwt",
+        "patterns": [],
+        "labels": [],
+        "description": "JSON Web Tokens.",
+        "options": {}
+      },
+      "api_key": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "api_key",
+        "patterns": [],
+        "labels": [],
+        "description": "Known API key formats (OpenAI, AWS, GitHub, Slack).",
+        "options": {}
+      },
+      "crypto_wallet": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "crypto_wallet",
+        "patterns": [],
+        "labels": [],
+        "description": "Bitcoin and Ethereum wallet addresses.",
+        "options": {}
+      },
+      "url_secret": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "url_secret",
+        "patterns": [],
+        "labels": [],
+        "description": "URLs carrying token/key/secret/password query parameters.",
+        "options": {}
+      },
+      "username": {
+        "enabled": false,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "username",
+        "patterns": [],
+        "labels": [],
+        "description": "Account handles (requires a custom pattern or DOM hints).",
+        "options": {}
+      },
+      "person_name": {
+        "enabled": true,
+        "detector": "gliner",
+        "action": "fill",
+        "threshold": 0.6,
+        "pattern": null,
+        "patterns": [],
+        "labels": [
+          "person name"
+        ],
+        "description": "Names in free text (requires the semantic extra).",
+        "options": {
+          "deny_labels": [
+            "science",
+            "engineering",
+            "technology",
+            "computer",
+            "university",
+            "college",
+            "institute",
+            "academy",
+            "school",
+            "bachelor",
+            "master",
+            "doctor",
+            "phd",
+            "degree",
+            "diploma",
+            "grade",
+            "gpa",
+            "cgpa",
+            "percentage",
+            "marks",
+            "score",
+            "cumulative",
+            "faculty",
+            "department",
+            "dean",
+            "registrar",
+            "professor",
+            "prof",
+            "dr",
+            "mr",
+            "ms",
+            "mrs",
+            "lecturer",
+            "faculty"
+          ]
+        }
+      },
+      "address": {
+        "enabled": true,
+        "detector": "gliner",
+        "action": "fill",
+        "threshold": 0.7,
+        "pattern": null,
+        "patterns": [],
+        "labels": [
+          "address"
+        ],
+        "description": "Postal addresses (requires the semantic extra).",
+        "options": {}
+      },
+      "date_of_birth": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "date_of_birth",
+        "patterns": [],
+        "labels": [],
+        "description": "Date-like strings; enable only for documents.",
+        "options": {}
+      },
+      "passport": {
+        "enabled": true,
+        "detector": "mrz",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "passport_mrz",
+        "patterns": [],
+        "labels": [],
+        "description": "Passport MRZ lines.",
+        "options": {}
+      },
+      "driver_license": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "driver_license",
+        "patterns": [],
+        "labels": [],
+        "description": "Driver license numbers (generic, high false-positive risk).",
+        "options": {}
+      },
+      "national_id": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.8,
+        "pattern": "national_id",
+        "patterns": [],
+        "labels": [],
+        "description": "Generic national ID numbers (high false-positive risk).",
+        "options": {}
+      },
+      "employee_id": {
+        "enabled": false,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "employee_id",
+        "patterns": [],
+        "labels": [],
+        "description": "Example custom entity; edit the pattern per organization.",
+        "options": {}
+      },
+      "license_plate": {
+        "enabled": false,
+        "detector": "plate",
+        "action": "fill",
+        "threshold": 0.45,
+        "pattern": null,
+        "patterns": [],
+        "labels": [],
+        "description": "Vehicle license plates (requires Phase 2 model).",
+        "options": {}
+      },
+      "signature": {
+        "enabled": true,
+        "detector": "signature",
+        "action": "fill",
+        "threshold": 0.3,
+        "pattern": null,
+        "patterns": [],
+        "labels": [],
+        "description": "Handwritten signatures (requires Phase 2 model; threshold lowered for real-world signatures).",
+        "options": {}
+      },
+      "vin": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "vin",
+        "patterns": [],
+        "labels": [],
+        "description": "Vehicle identification numbers.",
+        "options": {}
+      },
+      "medical_record": {
+        "enabled": false,
+        "detector": "gliner",
+        "action": "fill",
+        "threshold": 0.35,
+        "pattern": null,
+        "patterns": [],
+        "labels": [
+          "medical record number",
+          "patient id"
+        ],
+        "description": "Medical record identifiers (requires the semantic extra).",
+        "options": {}
+      }
+    },
+    "verification": {
+      "enabled": true,
+      "mode": "full",
+      "reocr": true,
+      "qr_recheck": true,
+      "face_recheck": true
+    },
+    "output": {
+      "jpeg_quality": 95,
+      "webp_quality": 95,
+      "strip_metadata": true,
+      "manifest": true
+    },
+    "redaction": {
+      "action": "fill",
+      "margin_px": 3,
+      "color": [
+        0,
+        0,
+        0
+      ],
+      "blur_radius": 18,
+      "pixelate_blocks": 12
+    }
+  },
+  "input": {
+    "path": "blinker\\manual_test\\test_articles\\test_degree.jpg",
+    "sha256": "7738022d0d0dd2b8dd5dbf667afbe23dca4a31d5dd4f120013dbfd2aa4f887d4",
+    "width": 682,
+    "height": 896,
+    "pages": 1
+  },
+  "output": {
+    "path": "blinker\\manual_test\\redacted\\test_degree.redacted.jpg",
+    "sha256": "ab0277fc789e0443a7e0d0a4c2485566bd36e698df1c9a23fba93ce28eb8bde0"
+  },
+  "detections": [
+    {
+      "entity": "phone",
+      "box": {
+        "x": 0.13306451612903225,
+        "y": 0.19419642857142858,
+        "w": 0.09567448680351906,
+        "h": 0.024553571428571428
+      },
+      "confidence": 0.99461,
+      "source": "ocr_regex:phone",
+      "action": "fill",
+      "meta": {}
+    },
+    {
+      "entity": "phone",
+      "box": {
+        "x": 0.7267395361237003,
+        "y": 0.19754464285714285,
+        "w": 0.1119701412956545,
+        "h": 0.017857142857142856
+      },
+      "confidence": 0.98914,
+      "source": "ocr_regex:phone",
+      "action": "fill",
+      "meta": {}
+    },
+    {
+      "entity": "national_id",
+      "box": {
+        "x": 0.13306451612903225,
+        "y": 0.19419642857142858,
+        "w": 0.09567448680351906,
+        "h": 0.024553571428571428
+      },
+      "confidence": 0.99461,
+      "source": "ocr_regex:national_id",
+      "action": "fill",
+      "meta": {}
+    },
+    {
+      "entity": "national_id",
+      "box": {
+        "x": 0.7267395361237003,
+        "y": 0.19754464285714285,
+        "w": 0.1119701412956545,
+        "h": 0.017857142857142856
+      },
+      "confidence": 0.98914,
+      "source": "ocr_regex:national_id",
+      "action": "fill",
+      "meta": {}
+    },
+    {
+      "entity": "qr_code",
+      "box": {
+        "x": 0.1436950146627566,
+        "y": 0.08147321428571429,
+        "w": 0.10410557184750734,
+        "h": 0.06473214285714286
+      },
+      "confidence": 0.95,
+      "source": "opencv_qr_aruco",
+      "action": "fill",
+      "meta": {}
+    },
+    {
+      "entity": "face",
+      "box": {
+        "x": 0.758666186738224,
+        "y": 0.08950356926236834,
+        "w": 0.04235712034611408,
+        "h": 0.040654161146708896
+      },
+      "confidence": 0.9122937917709351,
+      "source": "yunet",
+      "action": "fill",
+      "meta": {
+        "detector": "yunet"
+      }
+    },
+    {
+      "entity": "signature",
+      "box": {
+        "x": 0.6977540254592896,
+        "y": 0.8623642325401306,
+        "w": 0.15889401733875275,
+        "h": 0.09621375054121017
+      },
+      "confidence": 0.7921545505523682,
+      "source": "yolos-tiny",
+      "action": "fill",
+      "meta": {
+        "detector": "yolos-tiny"
+      }
+    },
+    {
+      "entity": "signature",
+      "box": {
+        "x": 0.04734109342098236,
+        "y": 0.8511255383491516,
+        "w": 0.14533835649490356,
+        "h": 0.10541575402021408
+      },
+      "confidence": 0.5371295809745789,
+      "source": "yolos-tiny",
+      "action": "fill",
+      "meta": {
+        "detector": "yolos-tiny"
+      }
+    },
+    {
+      "entity": "signature",
+      "box": {
+        "x": 0.6994433999061584,
+        "y": 0.05572858452796936,
+        "w": 0.15187805891036987,
+        "h": 0.11658220738172531
+      },
+      "confidence": 0.46559715270996094,
+      "source": "yolos-tiny",
+      "action": "fill",
+      "meta": {
+        "detector": "yolos-tiny"
+      }
+    },
+    {
+      "entity": "person_name",
+      "box": {
+        "x": 0.3805879407767685,
+        "y": 0.05580357142857143,
+        "w": 0.06108289821901152,
+        "h": 0.016741071428571428
+      },
+      "confidence": 0.6350827813148499,
+      "source": "gliner:person name",
+      "action": "fill",
+      "meta": {
+        "detector": "gliner",
+        "label": "person name"
+      }
+    }
+  ],
+  "verification": {
+    "enabled": true,
+    "status": "leak_detected",
+    "checked_entities": [
+      "address",
+      "api_key",
+      "credit_card",
+      "crypto_wallet",
+      "date_of_birth",
+      "driver_license",
+      "email",
+      "face",
+      "iban",
+      "ip_address",
+      "jwt",
+      "national_id",
+      "person_name",
+      "phone",
+      "qr_code",
+      "ssn",
+      "url_secret",
+      "vin"
+    ],
+    "leaks": [
+      {
+        "entity": "",
+        "box": {
+          "x": 0.2991202346041056,
+          "y": 0.0546875,
+          "w": 0.06671554252199413,
+          "h": 0.018973214285714284
+        },
+        "confidence": 0.6691635847091675,
+        "source": "verify:full:gliner:person name"
+      }
+    ]
+  },
+  "usage": {
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cached_tokens": 0,
+    "cost_usd": 0.0,
+    "llm_calls": 0,
+    "compute_ms": 17403.2,
+    "baseline_vlm_estimate_usd": 0.0
+  },
+  "timings_ms": {
+    "load_ms": 33.66,
+    "ocr_ms": 2203.04,
+    "regex_ms": 14.75,
+    "semantic_ms": 13367.79,
+    "detector_ms": 750.14,
+    "detect_total_ms": 16335.86,
+    "redact_ms": 1.78,
+    "save_ms": 28.8,
+    "verify_ms": 987.48,
+    "total_ms": 17403.2
+  },
+  "warnings": []
+}

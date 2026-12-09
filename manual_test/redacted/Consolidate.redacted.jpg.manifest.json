@@ -1,0 +1,989 @@
+{
+  "schema_version": 1,
+  "task_id": "tsk_20261126T222735_9a523f00",
+  "generated_at": "2026-11-26T22:27:35+00:00",
+  "status": "leak_detected",
+  "profile": {
+    "version": 1,
+    "name": "documents-strict",
+    "extends": null,
+    "description": "Scanned documents and ID cards. Enables all text PII and document entities.",
+    "entities": {
+      "face": {
+        "enabled": true,
+        "detector": "face",
+        "action": "fill",
+        "threshold": 0.7,
+        "pattern": null,
+        "patterns": [],
+        "labels": [],
+        "description": "Human faces and avatars.",
+        "options": {}
+      },
+      "qr_code": {
+        "enabled": true,
+        "detector": "qr",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": null,
+        "patterns": [],
+        "labels": [],
+        "description": "QR codes (can encode vCards, URLs, payment data).",
+        "options": {}
+      },
+      "barcode": {
+        "enabled": false,
+        "detector": "barcode",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": null,
+        "patterns": [],
+        "labels": [],
+        "description": "1D barcodes (requires the barcodes extra).",
+        "options": {}
+      },
+      "email": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "email",
+        "patterns": [],
+        "labels": [],
+        "description": "Email addresses.",
+        "options": {}
+      },
+      "phone": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "phone",
+        "patterns": [],
+        "labels": [],
+        "description": "Phone numbers.",
+        "options": {}
+      },
+      "credit_card": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "credit_card",
+        "patterns": [],
+        "labels": [],
+        "description": "Payment card numbers (Luhn-validated).",
+        "options": {}
+      },
+      "ssn": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "ssn",
+        "patterns": [],
+        "labels": [],
+        "description": "US Social Security numbers.",
+        "options": {}
+      },
+      "iban": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "iban",
+        "patterns": [],
+        "labels": [],
+        "description": "IBAN bank account numbers.",
+        "options": {}
+      },
+      "bank_account": {
+        "enabled": false,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "bank_account",
+        "patterns": [],
+        "labels": [],
+        "description": "Generic bank account numbers (high false-positive risk).",
+        "options": {}
+      },
+      "ip_address": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "ip_address",
+        "patterns": [],
+        "labels": [],
+        "description": "IPv4 and IPv6 addresses.",
+        "options": {}
+      },
+      "mac_address": {
+        "enabled": false,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "mac_address",
+        "patterns": [],
+        "labels": [],
+        "description": "MAC addresses.",
+        "options": {}
+      },
+      "jwt": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "jwt",
+        "patterns": [],
+        "labels": [],
+        "description": "JSON Web Tokens.",
+        "options": {}
+      },
+      "api_key": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "api_key",
+        "patterns": [],
+        "labels": [],
+        "description": "Known API key formats (OpenAI, AWS, GitHub, Slack).",
+        "options": {}
+      },
+      "crypto_wallet": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "crypto_wallet",
+        "patterns": [],
+        "labels": [],
+        "description": "Bitcoin and Ethereum wallet addresses.",
+        "options": {}
+      },
+      "url_secret": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "url_secret",
+        "patterns": [],
+        "labels": [],
+        "description": "URLs carrying token/key/secret/password query parameters.",
+        "options": {}
+      },
+      "username": {
+        "enabled": false,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "username",
+        "patterns": [],
+        "labels": [],
+        "description": "Account handles (requires a custom pattern or DOM hints).",
+        "options": {}
+      },
+      "person_name": {
+        "enabled": true,
+        "detector": "gliner",
+        "action": "fill",
+        "threshold": 0.6,
+        "pattern": null,
+        "patterns": [],
+        "labels": [
+          "person name"
+        ],
+        "description": "Names in free text (requires the semantic extra).",
+        "options": {
+          "deny_labels": [
+            "science",
+            "engineering",
+            "technology",
+            "computer",
+            "university",
+            "college",
+            "institute",
+            "academy",
+            "school",
+            "bachelor",
+            "master",
+            "doctor",
+            "phd",
+            "degree",
+            "diploma",
+            "grade",
+            "gpa",
+            "cgpa",
+            "percentage",
+            "marks",
+            "score",
+            "cumulative",
+            "faculty",
+            "department",
+            "dean",
+            "registrar",
+            "professor",
+            "prof",
+            "dr",
+            "mr",
+            "ms",
+            "mrs",
+            "lecturer",
+            "faculty"
+          ]
+        }
+      },
+      "address": {
+        "enabled": true,
+        "detector": "gliner",
+        "action": "fill",
+        "threshold": 0.7,
+        "pattern": null,
+        "patterns": [],
+        "labels": [
+          "address"
+        ],
+        "description": "Postal addresses (requires the semantic extra).",
+        "options": {}
+      },
+      "date_of_birth": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "date_of_birth",
+        "patterns": [],
+        "labels": [],
+        "description": "Date-like strings; enable only for documents.",
+        "options": {}
+      },
+      "passport": {
+        "enabled": true,
+        "detector": "mrz",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "passport_mrz",
+        "patterns": [],
+        "labels": [],
+        "description": "Passport MRZ lines.",
+        "options": {}
+      },
+      "driver_license": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "driver_license",
+        "patterns": [],
+        "labels": [],
+        "description": "Driver license numbers (generic, high false-positive risk).",
+        "options": {}
+      },
+      "national_id": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.8,
+        "pattern": "national_id",
+        "patterns": [],
+        "labels": [],
+        "description": "Generic national ID numbers (high false-positive risk).",
+        "options": {}
+      },
+      "employee_id": {
+        "enabled": false,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "employee_id",
+        "patterns": [],
+        "labels": [],
+        "description": "Example custom entity; edit the pattern per organization.",
+        "options": {}
+      },
+      "license_plate": {
+        "enabled": false,
+        "detector": "plate",
+        "action": "fill",
+        "threshold": 0.45,
+        "pattern": null,
+        "patterns": [],
+        "labels": [],
+        "description": "Vehicle license plates (requires Phase 2 model).",
+        "options": {}
+      },
+      "signature": {
+        "enabled": true,
+        "detector": "signature",
+        "action": "fill",
+        "threshold": 0.3,
+        "pattern": null,
+        "patterns": [],
+        "labels": [],
+        "description": "Handwritten signatures (requires Phase 2 model; threshold lowered for real-world signatures).",
+        "options": {}
+      },
+      "vin": {
+        "enabled": true,
+        "detector": "ocr_regex",
+        "action": "fill",
+        "threshold": 0.5,
+        "pattern": "vin",
+        "patterns": [],
+        "labels": [],
+        "description": "Vehicle identification numbers.",
+        "options": {}
+      },
+      "medical_record": {
+        "enabled": false,
+        "detector": "gliner",
+        "action": "fill",
+        "threshold": 0.35,
+        "pattern": null,
+        "patterns": [],
+        "labels": [
+          "medical record number",
+          "patient id"
+        ],
+        "description": "Medical record identifiers (requires the semantic extra).",
+        "options": {}
+      }
+    },
+    "verification": {
+      "enabled": true,
+      "mode": "full",
+      "reocr": true,
+      "qr_recheck": true,
+      "face_recheck": true
+    },
+    "output": {
+      "jpeg_quality": 95,
+      "webp_quality": 95,
+      "strip_metadata": true,
+      "manifest": true
+    },
+    "redaction": {
+      "action": "fill",
+      "margin_px": 3,
+      "color": [
+        0,
+        0,
+        0
+      ],
+      "blur_radius": 18,
+      "pixelate_blocks": 12
+    }
+  },
+  "input": {
+    "path": "blinker\\manual_test\\test_articles\\Consolidate.jpg",
+    "sha256": "79f762cb623aa61b55b0c74850c6cdee36efb5ce724e69af7ebe278ad50b3d99",
+    "width": 3293,
+    "height": 4563,
+    "pages": 1
+  },
+  "output": {
+    "path": "blinker\\manual_test\\redacted\\Consolidate.redacted.jpg",
+    "sha256": "9ed1ae368ea76d459541131ffa3e74c25e2f4c6c431119cc3cd43e302e8219df"
+  },
+  "detections": [
+    {
+      "entity": "person_name",
+      "box": {
+        "x": 0.15121870150721262,
+        "y": 0.6890625428035284,
+        "w": 0.02437388186570727,
+        "h": 0.010416666666666666
+      },
+      "confidence": 0.835379421710968,
+      "source": "gliner:person name",
+      "action": "fill",
+      "meta": {
+        "detector": "gliner",
+        "label": "person name"
+      }
+    },
+    {
+      "entity": "person_name",
+      "box": {
+        "x": 0.15702519714621133,
+        "y": 0.7177083761368617,
+        "w": 0.12059108882023263,
+        "h": 0.011979155965784572
+      },
+      "confidence": 0.7662771344184875,
+      "source": "gliner:person name",
+      "action": "fill",
+      "meta": {
+        "detector": "gliner",
+        "label": "person name"
+      }
+    },
+    {
+      "entity": "person_name",
+      "box": {
+        "x": 0.022529071491610993,
+        "y": 0.7390625214017642,
+        "w": 0.04069767409532294,
+        "h": 0.008854177367548762
+      },
+      "confidence": 0.7240550518035889,
+      "source": "gliner:person name",
+      "action": "fill",
+      "meta": {
+        "detector": "gliner",
+        "label": "person name"
+      }
+    },
+    {
+      "entity": "person_name",
+      "box": {
+        "x": 0.07485465180935412,
+        "y": 0.5109375321026463,
+        "w": 0.07412791085612473,
+        "h": 0.015625
+      },
+      "confidence": 0.7235518097877502,
+      "source": "gliner:person name",
+      "action": "fill",
+      "meta": {
+        "detector": "gliner",
+        "label": "person name"
+      }
+    },
+    {
+      "entity": "person_name",
+      "box": {
+        "x": 0.8226744289496659,
+        "y": 0.2536458440342154,
+        "w": 0.08720935922316277,
+        "h": 0.006770822632451238
+      },
+      "confidence": 0.7141258120536804,
+      "source": "gliner:person name",
+      "action": "fill",
+      "meta": {
+        "detector": "gliner",
+        "label": "person name"
+      }
+    },
+    {
+      "entity": "person_name",
+      "box": {
+        "x": 0.023982558031774313,
+        "y": 0.9614584189403901,
+        "w": 0.021075584951447672,
+        "h": 0.0078125
+      },
+      "confidence": 0.6756419539451599,
+      "source": "gliner:person name",
+      "action": "fill",
+      "meta": {
+        "detector": "gliner",
+        "label": "person name"
+      }
+    },
+    {
+      "entity": "person_name",
+      "box": {
+        "x": 0.36918606774046037,
+        "y": 0.10677084002138464,
+        "w": 0.02688954037951004,
+        "h": 0.008854170679497453
+      },
+      "confidence": 0.6654164791107178,
+      "source": "gliner:person name",
+      "action": "fill",
+      "meta": {
+        "detector": "gliner",
+        "label": "person name"
+      }
+    },
+    {
+      "entity": "person_name",
+      "box": {
+        "x": 0.40697675022063845,
+        "y": 0.16510417736754876,
+        "w": 0.06404433031774312,
+        "h": 0.009375002675220524
+      },
+      "confidence": 0.6643452644348145,
+      "source": "gliner:person name",
+      "action": "fill",
+      "meta": {
+        "detector": "gliner",
+        "label": "person name"
+      }
+    },
+    {
+      "entity": "person_name",
+      "box": {
+        "x": 0.27834303618708245,
+        "y": 0.19531251337610261,
+        "w": 0.12321831608914438,
+        "h": 0.008333325307671762
+      },
+      "confidence": 0.6629666090011597,
+      "source": "gliner:person name",
+      "action": "fill",
+      "meta": {
+        "detector": "gliner",
+        "label": "person name"
+      }
+    },
+    {
+      "entity": "person_name",
+      "box": {
+        "x": 0.921511643424499,
+        "y": 0.13645834403421542,
+        "w": 0.06031978640772092,
+        "h": 0.007291661316225619
+      },
+      "confidence": 0.6363001465797424,
+      "source": "gliner:person name",
+      "action": "fill",
+      "meta": {
+        "detector": "gliner",
+        "label": "person name"
+      }
+    },
+    {
+      "entity": "person_name",
+      "box": {
+        "x": 0.022529071491610993,
+        "y": 0.7489583761368617,
+        "w": 0.04360465180935412,
+        "h": 0.008854177367548762
+      },
+      "confidence": 0.6131964325904846,
+      "source": "gliner:person name",
+      "action": "fill",
+      "meta": {
+        "detector": "gliner",
+        "label": "person name"
+      }
+    },
+    {
+      "entity": "person_name",
+      "box": {
+        "x": 0.9033430732567188,
+        "y": 0.3833333386837744,
+        "w": 0.02761628596644397,
+        "h": 0.015104188068430857
+      },
+      "confidence": 0.613101601600647,
+      "source": "gliner:person name",
+      "action": "fill",
+      "meta": {
+        "detector": "gliner",
+        "label": "person name"
+      }
+    },
+    {
+      "entity": "person_name",
+      "box": {
+        "x": 0.07485465180935412,
+        "y": 0.3833333386837744,
+        "w": 0.10029070564870084,
+        "h": 0.015104188068430857
+      },
+      "confidence": 0.600362241268158,
+      "source": "gliner:person name",
+      "action": "fill",
+      "meta": {
+        "detector": "gliner",
+        "label": "person name"
+      }
+    },
+    {
+      "entity": "signature",
+      "box": {
+        "x": 0.4269493818283081,
+        "y": 0.897252082824707,
+        "w": 0.1031191274523735,
+        "h": 0.10161193460226059
+      },
+      "confidence": 0.7992936372756958,
+      "source": "yolos-tiny",
+      "action": "fill",
+      "meta": {
+        "detector": "yolos-tiny"
+      }
+    },
+    {
+      "entity": "signature",
+      "box": {
+        "x": 0.7465929985046387,
+        "y": 0.834945797920227,
+        "w": 0.17705437541007996,
+        "h": 0.12697361409664154
+      },
+      "confidence": 0.6842607259750366,
+      "source": "yolos-tiny",
+      "action": "fill",
+      "meta": {
+        "detector": "yolos-tiny"
+      }
+    },
+    {
+      "entity": "signature",
+      "box": {
+        "x": 0.10110583901405334,
+        "y": 0.8495023250579834,
+        "w": 0.1879773885011673,
+        "h": 0.11336498707532883
+      },
+      "confidence": 0.4221835434436798,
+      "source": "yolos-tiny",
+      "action": "fill",
+      "meta": {
+        "detector": "yolos-tiny"
+      }
+    },
+    {
+      "entity": "signature",
+      "box": {
+        "x": 0.7655195593833923,
+        "y": 0.840013325214386,
+        "w": 0.15844985842704773,
+        "h": 0.056352343410253525
+      },
+      "confidence": 0.40426215529441833,
+      "source": "yolos-tiny",
+      "action": "fill",
+      "meta": {
+        "detector": "yolos-tiny"
+      }
+    },
+    {
+      "entity": "face",
+      "box": {
+        "x": 0.5611155232216064,
+        "y": 0.5804666205244631,
+        "w": 0.006153744982254024,
+        "h": 0.005569592604845103
+      },
+      "confidence": 0.7528364062309265,
+      "source": "yunet",
+      "action": "fill",
+      "meta": {
+        "detector": "yunet"
+      }
+    },
+    {
+      "entity": "face",
+      "box": {
+        "x": 0.5907657459952931,
+        "y": 0.5618466576436829,
+        "w": 0.00674292109420225,
+        "h": 0.006049189420219788
+      },
+      "confidence": 0.7515779137611389,
+      "source": "yunet",
+      "action": "fill",
+      "meta": {
+        "detector": "yunet"
+      }
+    },
+    {
+      "entity": "face",
+      "box": {
+        "x": 0.546015948247229,
+        "y": 0.5622392195033421,
+        "w": 0.006782875211630554,
+        "h": 0.006077706853000056
+      },
+      "confidence": 0.746928870677948,
+      "source": "yunet",
+      "action": "fill",
+      "meta": {
+        "detector": "yunet"
+      }
+    },
+    {
+      "entity": "address",
+      "box": {
+        "x": 0.07485465180935412,
+        "y": 0.47447919876931294,
+        "w": 0.07315892291848555,
+        "h": 0.015625
+      },
+      "confidence": 0.7296834588050842,
+      "source": "gliner:address",
+      "action": "fill",
+      "meta": {
+        "detector": "gliner",
+        "label": "address"
+      }
+    }
+  ],
+  "verification": {
+    "enabled": true,
+    "status": "leak_detected",
+    "checked_entities": [
+      "address",
+      "api_key",
+      "credit_card",
+      "crypto_wallet",
+      "date_of_birth",
+      "driver_license",
+      "email",
+      "face",
+      "iban",
+      "ip_address",
+      "jwt",
+      "national_id",
+      "person_name",
+      "phone",
+      "qr_code",
+      "ssn",
+      "url_secret",
+      "vin"
+    ],
+    "leaks": [
+      {
+        "entity": "",
+        "box": {
+          "x": 0.8781341172770603,
+          "y": 0.11666667469232823,
+          "w": 0.10587752614743869,
+          "h": 0.008854163991446142
+        },
+        "confidence": 0.70241379737854,
+        "source": "verify:full:gliner:person name"
+      },
+      {
+        "entity": "",
+        "box": {
+          "x": 0.5646802506619154,
+          "y": 0.1656250026752205,
+          "w": 0.07485467961158139,
+          "h": 0.00833333868377438
+        },
+        "confidence": 0.6672437191009521,
+        "source": "verify:full:gliner:person name"
+      },
+      {
+        "entity": "",
+        "box": {
+          "x": 0.022529071491610993,
+          "y": 0.2046875026752205,
+          "w": 0.03851744196822569,
+          "h": 0.008854177367548762
+        },
+        "confidence": 0.6016231775283813,
+        "source": "verify:full:gliner:person name"
+      },
+      {
+        "entity": "",
+        "box": {
+          "x": 0.2787669738157882,
+          "y": 0.2958333493846565,
+          "w": 0.24448884789646122,
+          "h": 0.014583322632451238
+        },
+        "confidence": 0.6036059260368347,
+        "source": "verify:full:gliner:person name"
+      },
+      {
+        "entity": "",
+        "box": {
+          "x": 0.14970930361870824,
+          "y": 0.31197918806843083,
+          "w": 0.04215116063548626,
+          "h": 0.007291661316225619
+        },
+        "confidence": 0.6753004789352417,
+        "source": "verify:full:gliner:person name"
+      },
+      {
+        "entity": "",
+        "box": {
+          "x": 0.21729651809354122,
+          "y": 0.31197918806843083,
+          "w": 0.06468023212709725,
+          "h": 0.007291661316225619
+        },
+        "confidence": 0.6095095276832581,
+        "source": "verify:full:gliner:person name"
+      },
+      {
+        "entity": "",
+        "box": {
+          "x": 0.07485465180935412,
+          "y": 0.49166668806843083,
+          "w": 0.10325823584142539,
+          "h": 0.017187489299117904
+        },
+        "confidence": 0.7050329446792603,
+        "source": "verify:full:gliner:address"
+      },
+      {
+        "entity": "",
+        "box": {
+          "x": 0.5087209655780254,
+          "y": 0.515625,
+          "w": 0.07194764165939113,
+          "h": 0.0078125
+        },
+        "confidence": 0.6081191301345825,
+        "source": "verify:full:gliner:person name"
+      },
+      {
+        "entity": "",
+        "box": {
+          "x": 0.71875,
+          "y": 0.552604198769313,
+          "w": 0.07485464254194503,
+          "h": 0.019791655965784572
+        },
+        "confidence": 0.6195106506347656,
+        "source": "verify:full:gliner:address"
+      },
+      {
+        "entity": "",
+        "box": {
+          "x": 0.7202035004412769,
+          "y": 0.5718750428035284,
+          "w": 0.04941864430705284,
+          "h": 0.01874997859823581
+        },
+        "confidence": 0.6136351823806763,
+        "source": "verify:full:gliner:address"
+      },
+      {
+        "entity": "",
+        "box": {
+          "x": 0.2892441968225687,
+          "y": 0.6713541880684308,
+          "w": 0.03924419682256871,
+          "h": 0.007291688068430857
+        },
+        "confidence": 0.7093824744224548,
+        "source": "verify:full:gliner:person name"
+      },
+      {
+        "entity": "",
+        "box": {
+          "x": 0.48473839364513743,
+          "y": 0.670312510700882,
+          "w": 0.04796510679613954,
+          "h": 0.014062510700882096
+        },
+        "confidence": 0.6371458768844604,
+        "source": "verify:full:gliner:address"
+      },
+      {
+        "entity": "",
+        "box": {
+          "x": 0.11028343545894582,
+          "y": 0.7104166880684308,
+          "w": 0.037245636032665175,
+          "h": 0.007291688068430857
+        },
+        "confidence": 0.6068154573440552,
+        "source": "verify:full:gliner:person name"
+      },
+      {
+        "entity": "",
+        "box": {
+          "x": 0.4869186072374165,
+          "y": 0.717187510700882,
+          "w": 0.04723839364513741,
+          "h": 0.01250002140176419
+        },
+        "confidence": 0.7316771745681763,
+        "source": "verify:full:gliner:address"
+      },
+      {
+        "entity": "",
+        "box": {
+          "x": 0.65625,
+          "y": 0.738541709470195,
+          "w": 0.031976787290274825,
+          "h": 0.013541645264902476
+        },
+        "confidence": 0.6841182112693787,
+        "source": "verify:full:gliner:address"
+      },
+      {
+        "entity": "",
+        "box": {
+          "x": 0.022529071491610993,
+          "y": 0.7588541773675488,
+          "w": 0.03997092850838901,
+          "h": 0.008854177367548762
+        },
+        "confidence": 0.6536739468574524,
+        "source": "verify:full:gliner:person name"
+      },
+      {
+        "entity": "",
+        "box": {
+          "x": 0.4869186072374165,
+          "y": 0.7625000214017642,
+          "w": 0.046511643424498934,
+          "h": 0.01250002140176419
+        },
+        "confidence": 0.7469688653945923,
+        "source": "verify:full:gliner:address"
+      },
+      {
+        "entity": "",
+        "box": {
+          "x": 0.28706396469547146,
+          "y": 0.786979198769313,
+          "w": 0.042151179170304434,
+          "h": 0.008854177367548762
+        },
+        "confidence": 0.7241243124008179,
+        "source": "verify:full:gliner:person name"
+      },
+      {
+        "entity": "",
+        "box": {
+          "x": 0.48837210767869343,
+          "y": 0.7864583868377438,
+          "w": 0.045058142983221985,
+          "h": 0.01093747859823581
+        },
+        "confidence": 0.6667308211326599,
+        "source": "verify:full:gliner:address"
+      },
+      {
+        "entity": "",
+        "box": {
+          "x": 0.057412794792576105,
+          "y": 0.9520833761368617,
+          "w": 0.0383720928508389,
+          "h": 0.016666623863138285
+        },
+        "confidence": 0.6267995834350586,
+        "source": "verify:full:gliner:person name"
+      }
+    ]
+  },
+  "usage": {
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cached_tokens": 0,
+    "cost_usd": 0.0,
+    "llm_calls": 0,
+    "compute_ms": 30306.15,
+    "baseline_vlm_estimate_usd": 0.0
+  },
+  "timings_ms": {
+    "load_ms": 211.08,
+    "ocr_ms": 3861.6,
+    "regex_ms": 18.78,
+    "semantic_ms": 14505.95,
+    "detector_ms": 3786.7,
+    "detect_total_ms": 22173.59,
+    "redact_ms": 37.99,
+    "save_ms": 299.84,
+    "verify_ms": 7552.19,
+    "total_ms": 30306.15
+  },
+  "warnings": []
+}
