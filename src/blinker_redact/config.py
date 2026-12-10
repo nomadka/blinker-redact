@@ -136,6 +136,7 @@ def _load_raw(path: Path, stack: tuple[Path, ...] = ()) -> dict[str, Any]:
         base_path = _find_profile_path(extends, preferred_dir=path.parent)
         base = _load_raw(base_path, (*stack, path))
         raw = _deep_merge(base, raw)
+        raw["extends"] = extends  # keep the declared base for round-tripping
 
     raw.setdefault("name", path.stem)
     return raw
@@ -227,3 +228,18 @@ def parse_thresholds(values: list[str] | None) -> dict[str, float]:
         except ValueError as exc:
             raise ConfigError(f"Invalid threshold value '{raw}'") from exc
     return parsed
+
+
+def save_profile(name: str, config: dict[str, Any], extends: str | None = None) -> Path:
+    """Save a custom profile to the user profile directory."""
+    user_dir, _ = _profile_dirs()
+    user_dir.mkdir(parents=True, exist_ok=True)
+
+    data = config.copy()
+    data["name"] = name
+    if extends:
+        data["extends"] = extends
+
+    path = user_dir / f"{name}.yml"
+    path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+    return path

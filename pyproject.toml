@@ -37,6 +37,13 @@ web = [
   "python-multipart>=0.0.12",
 ]
 playwright = ["playwright>=1.40", "beautifulsoup4>=4.12"]
+mcp = ["mcp>=1.0", "playwright>=1.40", "beautifulsoup4>=4.12"]
+gui = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.32",
+  "python-multipart>=0.0.12",
+  "markdown-it-py>=3.0",
+]
 dev = [
   "pytest>=8.3",
   "pytest-cov>=6.0",
@@ -48,6 +55,8 @@ dev = [
 [project.scripts]
 blinker-redact = "blinker_redact.cli:app"
 bkr = "blinker_redact.cli:app"
+blinker-mcp = "blinker_redact.mcp_server:main"
+blinker-gui = "blinker_redact.gui:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -56,8 +65,11 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/blinker_redact"]
 
+[tool.hatch.build.targets.wheel.force-include]
+"docs" = "blinker_redact/docs"
+
 [tool.hatch.build.targets.sdist]
-include = ["src/blinker_redact", "README.md", "configs"]
+include = ["src/blinker_redact", "README.md", "configs", "docs", "src/blinker_redact/gui_static"]
 
 [tool.ruff]
 line-length = 100

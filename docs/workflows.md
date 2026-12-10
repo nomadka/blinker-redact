@@ -42,7 +42,7 @@ Get-ChildItem .\shots -Filter *.png | ForEach-Object {
 
 For high-volume agent use, do not spawn a process per screenshot: cold start is
 about 5 seconds. Use a long-running Python worker (see
-[Integration](integration.md)) or the planned MCP server.
+[Integration](integration.md)) or the MCP server.
 
 ## Passport, ID card, or document photo
 

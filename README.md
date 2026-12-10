@@ -39,9 +39,11 @@ progress.
 Implemented today: text PII via regex/OCR, faces, QR codes, MRZ, **person names,
 addresses, medical records (GLiNER)**, **handwritten signatures (YOLOS-tiny)**,
 **license plates (YOLOv8)**, **1D/2D barcodes (zxing-cpp)**, image and PDF
-redaction, verification, manifests, usage ledger, profiles, and benchmarks.
+redaction, verification, manifests, usage ledger, profiles, **batch redaction**,
+a **local web GUI**, and a **stdio MCP server**.
 
-Still pending: MCP server, web UI, ID card classifier, plugin API.
+Still pending: MCP HTTP transport, ID card classifier, plugin API, and the
+fully configurable browser sub-agent.
 
 **`documents-strict` now covers printed names, addresses, and signatures.**
 See [Entities](docs/entities.md) for current limitations.
@@ -58,13 +60,13 @@ Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
 ```powershell
 git clone https://github.com/nomadka/blinker-redact.git
 cd blinker-redact
-uv sync --extra dev --extra ocr --extra pdf
+uv sync --extra dev --extra ocr --extra pdf --extra gui
 uv run bkr models download
 ```
 
-`[ocr]` adds RapidOCR + ONNX Runtime. `[pdf]` adds `pypdfium2`. Faces and QR
-codes use the base OpenCV install; the YuNet face model is a one-time ~232 KB
-download.
+`[ocr]` adds RapidOCR + ONNX Runtime. `[pdf]` adds `pypdfium2`. `[gui]` adds
+FastAPI + Uvicorn for the local web interface. Faces and QR codes use the base
+OpenCV install; the YuNet face model is a one-time ~232 KB download.
 
 ## Quick start
 
@@ -105,6 +107,50 @@ bkr models      download or list model weights
 bkr benchmark   measure per-stage CPU latency
 bkr version     print the version
 ```
+
+## Web GUI
+
+For non-coders, launch the local web interface:
+
+```powershell
+uv sync --extra gui
+uv run blinker-gui
+```
+
+Startup prints the address, default `http://localhost:8080`. The server binds to
+`127.0.0.1` only and makes no network calls. If the browser tab is closed,
+reopen the same address while the command keeps running.
+
+- **Profiles** — browse built-in profiles, or copy one into a custom profile.
+  Toggle each entity, set its confidence threshold (recommended value shown),
+  choose fill/blur/pixelate, and read the plain-language explanation and
+  synthetic example. Custom profiles can be edited or deleted later. They are
+  saved to `~/.blinker-redact/profiles/`.
+- **Single file** — drag and drop an image or PDF, pick a profile, redact it,
+  inspect detections and verification status, then download the result.
+- **Batch** — point at input/output folders and choose only the filters you
+  need. File-name globs, regex, modification dates, and a file-count limit are
+  optional addable filters, each with its own explanation and example.
+  **Recursive subfolder processing is an opt-in toggle (off by default)**;
+  enabling it reveals a maximum-depth field and preserves the folder structure
+  in the output.
+- **Documentation** — search and read the same Markdown reference that lives in
+  `docs/`, with in-app links and a per-page table of contents.
+- **Theme** — light and dark modes, remembered by the browser.
+
+Options: `--host`, `--port`/`-p`, `--browser`/`--no-browser`, `--reload`.
+
+### Screenshots
+
+| Profiles | Single file |
+|:---:|:---:|
+| ![Profiles page](docs/images/gui-profiles.png) | ![Single file page](docs/images/gui-single-file.png) |
+
+| Batch filters | Filter explanations |
+|:---:|:---:|
+| ![Batch filters](docs/images/gui-batch-filters.png) | ![Filter example popup](docs/images/gui-filter-example.png) |
+
+![Documentation in dark mode](docs/images/gui-documentation-dark.png)
 
 ## Profiles
 

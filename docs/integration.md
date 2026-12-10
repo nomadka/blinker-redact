@@ -3,7 +3,7 @@
 Blinker is designed to be a sub-agent service: another agent takes a
 screenshot or receives a document, asks Blinker to redact it, then passes only
 the redacted artifact downstream. This page covers the Python API, subprocess
-integration, lifecycle guidance, and the planned MCP surface.
+integration, lifecycle guidance, and the MCP surface.
 
 ## Python API
 
@@ -273,21 +273,26 @@ A reliable agent should follow this contract:
 The manifest is an audit record, not a sharing format. It contains paths and
 boxes; with `--capture-text` it contains raw PII.
 
-## Planned MCP server and sub-agent
+## MCP server and browser helper
 
-Phase 3 will expose the same pipeline over MCP (stdio and HTTP) so OpenCode and
-other MCP clients can call tools such as redact, preview, list entities, and
-inspect usage without writing Python. Planned work also includes:
+The stdio MCP server ships as `blinker-mcp` with the `[mcp]` extra. It keeps a
+warm engine and exposes ten tools: `redact_url`, `redact_image`,
+`extract_dom_tree`, `preview_detections`, `list_profiles`, `get_profile`,
+`save_profile`, `verify_redaction`, `usage_report`, and `redact_batch`. Tools
+return the same `TaskResult` schema as the Python API.
 
-- an OpenCode `blinker-redactor` sub-agent definition;
-- a Playwright DOM-assisted helper that redacts known DOM regions before OCR;
-- a web UI for non-programmers with bulk redaction.
+The local browser interface ships as `blinker-gui` with the `[gui]` extra; see
+[Web GUI](web-gui.md). The Playwright DOM helper and the interactive manual
+harness are included as well.
 
-These do **not** exist in 0.1.0. Do not configure an agent to call them yet. The
-Python API and CLI are the supported integration surfaces today.
+Still planned:
 
-The MCP server will reuse the warm-engine pattern above; tools will return the
-same `TaskResult` schema so clients do not need a second contract.
+- a packaged OpenCode `blinker-redactor` sub-agent definition;
+- an HTTP MCP transport (the current server is stdio only);
+- multi-user hosting and job isolation for a shared web deployment.
+
+The Python API, CLI, stdio MCP server, and local GUI are the supported
+integration surfaces today.
 
 ## Token accounting
 

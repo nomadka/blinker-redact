@@ -57,7 +57,7 @@ A fresh `bkr` process pays:
 That is why an agent must not shell out per screenshot. Use:
 
 - a long-running Python worker with one `RedactionEngine` and `engine.warmup()`;
-- the planned MCP server, which will keep the same warm engine;
+- the MCP server, which keeps the same warm engine;
 - a batch loop in one process (see [Integration](integration.md)).
 
 The first task in any process is also slower because ONNX sessions are created

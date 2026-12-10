@@ -318,11 +318,13 @@ class BrowserAgentRedactor:
                     h=item["bbox"]["h"] / result["viewportHeight"],
                 ),
                 tag=item.get("tag", "div"),
-                attributes=item.get("attributes", {})
+                attributes=item.get("attributes", {}),
+                element_type=item.get("inputType") or item.get("elementType")
             )
         
         return DOMTree(
             text_nodes=[make_element(n) for n in result.get("textNodes", [])],
+            form_elements=[make_element(n) for n in result.get("formElements", [])],
             image_elements=[make_element(n) for n in result.get("imageElements", [])],
             video_elements=[make_element(n) for n in result.get("videoElements", [])],
             canvas_elements=[make_element(n) for n in result.get("canvasElements", [])],

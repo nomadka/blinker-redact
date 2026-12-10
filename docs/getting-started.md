@@ -19,7 +19,8 @@ Optional components are installed as extras:
 | `barcodes` | `zxing-cpp` | planned 1D barcode detector |
 | `semantic` | `gliner` | planned name/address/semantic detector |
 | `llm` | `litellm`, `tiktoken` | planned opt-in LLM span classification |
-| `web` | FastAPI, uvicorn | planned web UI/API |
+| `web` | FastAPI, uvicorn | direct HTTP integrations |
+| `gui` | FastAPI, uvicorn, markdown-it-py | the local [web interface](web-gui.md) |
 
 Faces and QR codes need no extra: they use OpenCV, which is a base dependency.
 Faces additionally need the YuNet model file (see below).

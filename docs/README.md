@@ -14,6 +14,7 @@ it cannot be mistaken for shipped behavior.
 | Document | Read it when you want to... |
 |---|---|
 | [Getting started](getting-started.md) | install, download models, run a first redaction |
+| [Web GUI](web-gui.md) | use the local browser interface for profiles, single files, and batch runs |
 | [CLI reference](cli-reference.md) | look up every command, option, default, and JSON field |
 | [Profiles](profiles.md) | choose or write a profile and override entities per task |
 | [Entities](entities.md) | see all 27 entities, how each is detected, and current limitations |
@@ -32,9 +33,9 @@ it cannot be mistaken for shipped behavior.
 
 If you are an automated agent, the shortest reliable contract is:
 
-1. Use a long-running Python process (or the future MCP server), not a fresh
-   `bkr` process per screenshot. Cold start is roughly 5 seconds; a warm
-   redaction is roughly 1 second for 1080p.
+1. Use a long-running Python process, the stdio MCP server, or the web GUI,
+   not a fresh `bkr` process per screenshot. Cold start is roughly 5 seconds; a
+   warm redaction is roughly 1 second for 1080p.
 2. Pick a profile: `screenshot-default` or `browser-agent` for screenshots,
    `documents-strict` for IDs and scans, `photo-standard` for camera photos,
    `financial` for statements, `faces-only` for maximum speed.
